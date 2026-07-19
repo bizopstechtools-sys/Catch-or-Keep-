@@ -1,0 +1,2469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Catch or Keep Global</title>
+<style>
+  :root{
+    --keep: #1e8e5a;
+    --keep-bg: #e6f6ee;
+    --catch: #c0392b;
+    --catch-bg: #fbe9e7;
+    --undecided: #6b7280;
+    --undecided-bg: #f1f2f4;
+    --border: #d9dce1;
+    --ink: #202124;
+    --accent: #2f5fd6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    margin: 0;
+    background: #f6f7f9;
+    color: var(--ink);
+  }
+  header {
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    padding: 18px 28px 0 28px;
+  }
+  header h1 {
+    margin: 0 0 6px 0;
+    font-size: 26px;
+    letter-spacing: 0.3px;
+  }
+  header h1 .sub {
+    display: block;
+    font-size: 13px;
+    font-weight: 400;
+    color: #666;
+    margin-top: 4px;
+  }
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 14px 0 4px 0;
+    flex-wrap: wrap;
+  }
+  .top-actions-hint {
+    font-size: 12px;
+    color: #888;
+    margin: 0 0 12px 0;
+  }
+  .save-indicator {
+    font-size: 12px;
+    color: var(--keep);
+    font-weight: 700;
+    opacity: 0;
+    transition: opacity .3s;
+  }
+  .save-indicator.show { opacity: 1; }
+
+  .identity-badge {
+    margin-left: auto;
+    font-size: 13px;
+    color: #444;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .identity-change-btn {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+
+  nav.tabs {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  nav.tabs button.tab-btn {
+    border: 1px solid var(--border);
+    border-bottom: none;
+    background: #f1f2f4;
+    padding: 10px 18px;
+    font-size: 14px;
+    cursor: pointer;
+    border-radius: 8px 8px 0 0;
+    color: #444;
+  }
+  nav.tabs button.tab-btn[draggable="true"] { cursor: grab; }
+  nav.tabs button.tab-btn.tab-dragging { opacity: 0.4; }
+  nav.tabs button.tab-btn.active {
+    background: #fff;
+    color: var(--accent);
+    font-weight: 600;
+    position: relative;
+    top: 1px;
+  }
+  nav.tabs button.tab-add-btn {
+    border: 1px dashed var(--accent);
+    border-bottom: none;
+    background: #fff;
+    color: var(--accent);
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: 8px 8px 0 0;
+  }
+  main { padding: 22px 28px 60px 28px; }
+
+  .btn {
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.danger { background: #fff; color: var(--catch); border-color: var(--catch); }
+  .btn:hover { filter: brightness(0.96); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .toolbar input[type="text"] {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+    min-width: 220px;
+  }
+  .toolbar select {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  .spacer { flex: 1; }
+
+  .add-person-form {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .add-person-form input[type="text"] {
+    flex: 1;
+    min-width: 180px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .add-person-form select {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  .bulk-add-box {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 18px;
+  }
+  .bulk-add-box .bulk-add-label { font-size: 13px; color: #555; margin-bottom: 8px; }
+  .bulk-add-box textarea {
+    width: 100%;
+    min-height: 110px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+    resize: vertical;
+  }
+  .bulk-add-box .bulk-add-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+  .bulk-add-box select {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  /* Lock banner */
+  .lock-banner {
+    background: #fff7e0;
+    border: 1px solid #e8c46b;
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 18px;
+  }
+  .lock-banner-title { font-weight: 800; font-size: 15px; color: #9a6b00; }
+  .lock-banner-sub { font-size: 13px; color: #7a5c00; margin: 4px 0 10px 0; }
+  .unlock-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .unlock-form input[type="password"] {
+    padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 14px; min-width: 160px;
+  }
+  .unlock-error { color: var(--catch); font-size: 13px; margin-top: 8px; font-weight: 600; }
+
+  /* Board */
+  .board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .column {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+  }
+  .column-head {
+    padding: 12px 14px;
+    border-bottom: 2px solid var(--border);
+    border-radius: 10px 10px 0 0;
+    font-weight: 700;
+    font-size: 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .column-head .count {
+    font-size: 13px;
+    background: rgba(0,0,0,0.06);
+    padding: 2px 9px;
+    border-radius: 20px;
+  }
+  .column-body {
+    padding: 10px;
+    flex: 1;
+    min-height: 220px;
+  }
+  .column-body.dragover { background: #eef3ff; }
+
+  .card {
+    background: #fbfbfc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 10px;
+    margin-bottom: 8px;
+    cursor: grab;
+  }
+  .card.dragging { opacity: 0.4; }
+  .card .name { font-weight: 600; font-size: 14px; }
+  .card .meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 20px;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .card .move-row, .card .dual-row {
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card .move-row label, .card .dual-row label {
+    font-size: 11px;
+    color: #777;
+    white-space: nowrap;
+  }
+  .card select.move-select, .card select.dual-select {
+    flex: 1;
+    font-size: 12px;
+    padding: 3px 4px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: #fff;
+  }
+  .empty-hint { color: #999; font-size: 13px; text-align: center; padding: 30px 10px; }
+
+  .draft-box {
+    margin-top: 8px;
+    padding: 8px;
+    border: 1px dashed var(--accent);
+    border-radius: 6px;
+    background: #eef3ff;
+  }
+  .draft-box .draft-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .draft-box textarea.draft-note {
+    width: 100%;
+    min-height: 40px;
+    font-size: 12px;
+    padding: 5px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    resize: vertical;
+    margin-bottom: 5px;
+    font-family: inherit;
+  }
+  .draft-box select.draft-manager-select {
+    width: 100%;
+    font-size: 12px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    margin-bottom: 5px;
+  }
+  .draft-box .draft-confirm-btn { width: 100%; padding: 6px; font-size: 12px; }
+
+  .catchpool { display: flex; flex-direction: column; gap: 10px; }
+  .catchpool .card { cursor: default; }
+
+  .note-toggle-btn {
+    margin-top: 6px;
+    width: 100%;
+    padding: 5px;
+    font-size: 11px;
+    background: #fbf7ea;
+    border-color: #e8d9a8;
+    color: #8a6d1d;
+  }
+  .note-toggle-btn.has-note { font-weight: 700; }
+  .person-note-box {
+    margin-top: 6px;
+    padding: 8px;
+    border: 1px dashed #d8b94a;
+    border-radius: 6px;
+    background: #fffdf4;
+  }
+  .person-note-box .note-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #8a6d1d;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .person-note-box textarea.person-note {
+    width: 100%;
+    min-height: 50px;
+    font-size: 12px;
+    padding: 5px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    resize: vertical;
+    font-family: inherit;
+  }
+
+  .chat-hint {
+    font-size: 12px;
+    color: #888;
+    margin: 4px 0 18px 0;
+  }
+
+  /* Your Conversations recap (mainly for identities without their own board tab, e.g. Admin) */
+  .convo-list {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px;
+    margin-bottom: 22px;
+  }
+  .convo-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .convo-row:last-child { border-bottom: none; }
+  .convo-row .convo-name { font-weight: 600; font-size: 13px; }
+  .convo-row .convo-preview { flex: 1; font-size: 12px; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .convo-row .convo-count {
+    font-size: 11px;
+    color: #fff;
+    background: var(--accent);
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 700;
+  }
+  .convo-empty { color: #999; font-size: 13px; padding: 14px; text-align: center; }
+
+  /* Messaging (shared list look, used inside floating widget) */
+  .msg-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    background: #fafbfc;
+  }
+  .msg-row { margin-bottom: 10px; }
+  .msg-row:last-child { margin-bottom: 0; }
+  .msg-meta { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+  .msg-time { font-size: 11px; color: #999; }
+  .msg-text {
+    font-size: 13px;
+    color: var(--ink);
+    background: #fff;
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    border-radius: 8px;
+    display: inline-block;
+    max-width: 92%;
+    word-break: break-word;
+  }
+  .msg-composer {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 10px;
+    border-top: 1px solid var(--border);
+    background: #fff;
+    border-radius: 0 0 12px 12px;
+  }
+  .msg-composer-you {
+    font-size: 11px;
+    font-weight: 700;
+    color: #666;
+    white-space: nowrap;
+    background: #f1f2f4;
+    padding: 6px 8px;
+    border-radius: 6px;
+  }
+  .msg-composer input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .msg-empty { color: #999; font-size: 13px; text-align: center; padding: 18px; }
+
+  /* Floating chat widget: always visible, no scrolling required */
+  .chat-widget {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font-family: inherit;
+  }
+  .chat-toggle-btn {
+    position: relative;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-size: 24px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .chat-toggle-btn:hover { filter: brightness(1.05); }
+  .chat-toggle-count {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    background: var(--catch);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    min-width: 20px;
+    height: 20px;
+    border-radius: 20px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    border: 2px solid #fff;
+  }
+  .chat-panel {
+    display: none;
+    flex-direction: column;
+    width: 340px;
+    height: 460px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 10px 34px rgba(0,0,0,0.22);
+    margin-bottom: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .chat-panel-header {
+    padding: 10px;
+    border-bottom: 1px solid var(--border);
+    background: #f6f7f9;
+  }
+  .chat-panel-header-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .chat-panel-header select {
+    flex: 1;
+    padding: 7px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .chat-scope-hint {
+    font-size: 11px;
+    color: #888;
+    margin-top: 5px;
+    padding-left: 2px;
+  }
+  .chat-close-btn {
+    border: none;
+    background: transparent;
+    font-size: 16px;
+    cursor: pointer;
+    color: #888;
+    padding: 4px 8px;
+  }
+  .chat-close-btn:hover { color: var(--ink); }
+
+  /* Identity setup modal */
+  .identity-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(20,22,26,0.5);
+    z-index: 20000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .identity-modal {
+    background: #fff;
+    border-radius: 12px;
+    padding: 26px;
+    width: 380px;
+    max-width: 90vw;
+    box-shadow: 0 14px 46px rgba(0,0,0,0.32);
+  }
+  .identity-modal h2 { margin: 0 0 8px 0; font-size: 20px; }
+  .identity-modal p { font-size: 13px; color: #666; margin: 0 0 16px 0; line-height: 1.4; }
+  .identity-modal select {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+    margin-bottom: 14px;
+  }
+  .identity-modal input[type="password"] {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 18px;
+    letter-spacing: 6px;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .identity-modal .identity-code-hint {
+    font-size: 12px;
+    color: #888;
+    margin: 0 0 16px 0;
+    line-height: 1.4;
+  }
+  .identity-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* Watermark deterrent overlay (visible on screen and in screenshots/prints) */
+  .watermark {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    overflow: hidden;
+  }
+  .watermark-inner {
+    position: absolute;
+    top: -60%;
+    left: -60%;
+    width: 220%;
+    height: 220%;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    transform: rotate(-25deg);
+    opacity: 0.05;
+  }
+  .watermark-inner span {
+    display: inline-block;
+    width: 240px;
+    padding: 46px 10px;
+    font-size: 18px;
+    font-weight: 800;
+    color: #000;
+    white-space: nowrap;
+    text-align: center;
+  }
+  .watermark-inner span .wm-admin {
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+  }
+  .watermark-inner span .wm-sub {
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 3px;
+  }
+  @media print {
+    .watermark-inner { opacity: 0.12; }
+  }
+
+  /* Summary */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .stat-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-card .num { font-size: 24px; font-weight: 800; }
+  .stat-card .label { font-size: 12px; color: #666; margin-top: 4px; text-transform: uppercase; letter-spacing: .04em; }
+  .stat-card.target .num { color: var(--accent); }
+
+  .target-banner {
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+  }
+  .target-banner.met { background: var(--keep-bg); color: var(--keep); }
+  .target-banner.short { background: #fff7e0; color: #9a6b00; }
+  .target-banner.over { background: var(--catch-bg); color: var(--catch); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    font-size: 13px;
+  }
+  table caption {
+    text-align: left;
+    font-weight: 700;
+    font-size: 15px;
+    margin: 26px 0 8px 0;
+    caption-side: top;
+  }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: #f6f7f9; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: #555; }
+  tr:last-child td { border-bottom: none; }
+  tr.totals td { font-weight: 700; background: #fafafa; }
+  td.num, th.num { text-align: right; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { background: #eceef2; color: var(--accent); }
+  th.sortable.active { color: var(--accent); }
+  .sort-arrow { display: inline-block; margin-left: 4px; font-size: 10px; }
+
+  /* Notes */
+  textarea#notesArea {
+    width: 100%;
+    min-height: 200px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 14px;
+    font-family: inherit;
+    resize: vertical;
+  }
+  .notes-hint { color: #777; font-size: 13px; margin-bottom: 8px; }
+
+  /* Setup */
+  .setup-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .setup-row input[type="text"], .setup-row input[type="password"] {
+    flex: 1;
+    min-width: 160px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .setup-note { font-size: 12px; color: #777; min-width: 110px; }
+
+  .print-only { display: none; }
+
+  @media print {
+    .no-print { display: none !important; }
+    .draft-box, .note-toggle-btn, .person-note-box, select { display: none !important; }
+    .print-only { display: block !important; }
+    body { background: #fff; }
+    table, tr, .stat-card { page-break-inside: avoid; }
+    .print-only.print-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 2px;
+    }
+    .print-only.print-subtitle {
+      font-size: 12px;
+      color: #555;
+      margin-bottom: 18px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="watermark" aria-hidden="true" id="watermarkOverlay"><div class="watermark-inner"></div></div>
+
+<div class="identity-modal-overlay" id="identityModalOverlay"></div>
+
+<header>
+  <h1>Catch or Keep Global
+    <span class="sub">Multi-manager workforce planning — each manager runs their own board; catches surface in the shared draft pool for other managers to claim. Drag tabs to reorder.</span>
+  </h1>
+  <div class="top-actions no-print">
+    <button class="btn primary" id="saveBtn">Save</button>
+    <button class="btn" id="printBtn">Print / Save as PDF</button>
+    <button class="btn" id="exportCsvBtn">Export CSV</button>
+    <span class="save-indicator" id="topSaveIndicator">Saved</span>
+    <span class="identity-badge no-print" id="identityBadge"></span>
+  </div>
+  <p class="top-actions-hint no-print">Tip: switch to the <strong>Global</strong> tab before printing to get the full company-wide report — final roster, draft history, notes, and the change log. Printing from a manager's own tab only includes that manager's summary. Use the chat bubble in the bottom-right corner any time to privately message another manager or post to the whole team.</p>
+  <nav class="tabs no-print" id="tabsNav"></nav>
+</header>
+
+<main>
+  <div id="tabPanels"></div>
+</main>
+
+<div class="chat-widget no-print" id="chatWidget">
+  <div class="chat-panel" id="chatPanel"></div>
+  <button class="chat-toggle-btn" id="chatToggleBtn" title="Chat">💬<span class="chat-toggle-count" id="chatToggleCount"></span></button>
+</div>
+
+<script>
+(function(){
+  const DEFAULT_MASTER_CODE = "0033";
+  const STORAGE_KEY = "catchOrKeepGlobal_v1";
+  const IDENTITY_KEY = "catchOrKeepGlobal_v1_identity";
+  const BACKEND_KEY = "catchOrKeepGlobal_v1_backend";
+  // Baked-in shared backend -- everyone who opens this exact copy of the file connects
+  // automatically, no Setup step needed. Leave as "" to ship the file with no default
+  // backend (falls back to local-only until someone pastes a URL into Setup).
+  // (window.__BACKEND_OVERRIDE__ lets automated tests disable/replace this without
+  // touching the real shared sheet -- normal browser usage never sets that global.)
+  const HARDCODED_BACKEND_URL = (typeof window !== "undefined" && typeof window.__BACKEND_OVERRIDE__ === "string")
+    ? window.__BACKEND_OVERRIDE__
+    : "https://script.google.com/a/macros/doorloop.com/s/AKfycbwKrZrXW133899QnmFZB9RfvAcFFYNu2P__1Ut-xOgqQ2e3FaaTFzYZ3_IuL-0Y3kG_/exec";
+  const ADMIN_COLOR = "#b8860b";
+  const CODE_PATTERN = /^\d{4}$/;
+
+  const COLOR_PALETTE = ["#8e44ad","#2f5fd6","#c0392b","#16a085","#e67e22","#34495e","#d35400","#2980b9","#7f8c8d","#27ae60","#e84393","#0984e3","#6c5ce7","#00b894","#fdcb6e","#636e72"];
+
+  const DEFAULT_ROSTER = [
+    {id:1, name:"Charwensky Acelouis", dept:"Bookkeeping"},
+    {id:2, name:"Carlos Wagner", dept:"Bookkeeping"},
+    {id:3, name:"Kahlil Gersbach", dept:"T3"},
+    {id:4, name:"Randy Sandoval", dept:"T3"},
+    {id:5, name:"Tanner Martin", dept:"T3"},
+    {id:6, name:"Peter Malave", dept:"Risk"},
+    {id:7, name:"Adrian Cintas", dept:"Risk"},
+    {id:8, name:"Andrae Williams", dept:"Risk"},
+    {id:9, name:"Daniel Rodriguez", dept:"Risk"},
+    {id:10, name:"AJ Oberlender", dept:"Websites"},
+    {id:11, name:"Aileen Morales", dept:"Phones"},
+    {id:12, name:"Jonny Diaz", dept:"Phones"},
+    {id:13, name:"Nicole Toledano", dept:"Phones"},
+    {id:14, name:"Diana Alekseyenko", dept:"Phones"},
+    {id:15, name:"Andrew Bravo Arenas", dept:"Phones"},
+    {id:16, name:"Erick Briones", dept:"Phones"},
+    {id:17, name:"Franco Bolivar", dept:"T1"},
+    {id:18, name:"Danny Lara", dept:"T1"},
+    {id:19, name:"Samuel Little", dept:"T1"},
+    {id:20, name:"Frank Diaz de Villavilla", dept:"T1"},
+    {id:21, name:"Jodi Medina", dept:"T1"},
+    {id:22, name:"Paolo Guerra", dept:"T1"},
+    {id:23, name:"Milly Castellon", dept:"T1"},
+    {id:24, name:"Alejandro Grahammer", dept:"T1"},
+    {id:25, name:"Eric Frensdorf", dept:"T1"},
+    {id:26, name:"Gabriel Calderon", dept:"T1"},
+    {id:27, name:"Oliver Zhou", dept:"T1"},
+    {id:28, name:"Alex Judasin", dept:"Zoom"},
+    {id:29, name:"Matthew Jachemczyk", dept:"Zoom"},
+    {id:30, name:"Torez Ramsey", dept:"Zoom"}
+  ];
+
+  const DEFAULT_STATUSES = [
+    { id:"undecided", label:"Undecided", color:"#6b7280", isKeep:false, isCatch:false, deletable:false },
+    { id:"keep",      label:"Keep",      color:"#1e8e5a", isKeep:true,  isCatch:false, deletable:false },
+    { id:"catch",     label:"Catch",     color:"#c0392b", isKeep:false, isCatch:true,  deletable:false }
+  ];
+
+  function escapeHtml(str){
+    return String(str == null ? "" : str).replace(/[&<>"']/g, c => ({
+      "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+    }[c]));
+  }
+
+  function buildDefaultState(){
+    return {
+      adminName: "",
+      masterCode: DEFAULT_MASTER_CODE,
+      departments: ["Bookkeeping","T3","Risk","Websites","Phones","T1","Zoom","CSM","Onboarding"],
+      statuses: DEFAULT_STATUSES.map(s => ({ ...s })),
+      managers: [
+        {id:"m-jb", name:"JB", lockCode:"", locked:false},
+        {id:"m-manny", name:"Manny", lockCode:"", locked:false},
+        {id:"m-aaron", name:"Aaron", lockCode:"", locked:false},
+        {id:"m-chris", name:"Chris", lockCode:"", locked:false}
+      ],
+      people: DEFAULT_ROSTER.map(p => ({ ...p, managerId:"m-jb", status:"undecided", dualRole:"", draftPending:null, personalNote:"" })),
+      draftHistory: [],
+      changeLog: [],
+      notes: { "m-jb":"", "m-manny":"", "m-aaron":"", "m-chris":"", global:"" },
+      dms: {},
+      globalMessages: [],
+      nextPersonId: 31,
+      nextManagerSeq: 5,
+      nextDraftId: 1,
+      nextStatusSeq: 1,
+      nextChangeId: 1,
+      nextMessageId: 1
+    };
+  }
+
+  function loadState(){
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch(e){}
+    if (saved && Array.isArray(saved.people) && Array.isArray(saved.managers) && Array.isArray(saved.departments)) {
+      if (!saved.notes) saved.notes = {};
+      saved.managers.forEach(m => {
+        if (!(m.id in saved.notes)) saved.notes[m.id] = "";
+        if (typeof m.lockCode !== "string") m.lockCode = "";
+        if (typeof m.locked !== "boolean") m.locked = false;
+      });
+      if (!("global" in saved.notes)) saved.notes.global = "";
+      if (!saved.dms || typeof saved.dms !== "object") saved.dms = {};
+      if (!Array.isArray(saved.globalMessages)) saved.globalMessages = [];
+      if (!Array.isArray(saved.draftHistory)) saved.draftHistory = [];
+      if (!Array.isArray(saved.changeLog)) saved.changeLog = [];
+      if (typeof saved.nextPersonId !== "number") saved.nextPersonId = 1;
+      if (typeof saved.nextManagerSeq !== "number") saved.nextManagerSeq = 100;
+      if (typeof saved.nextDraftId !== "number") saved.nextDraftId = 1;
+      if (typeof saved.nextStatusSeq !== "number") saved.nextStatusSeq = 1;
+      if (typeof saved.nextChangeId !== "number") saved.nextChangeId = 1;
+      if (typeof saved.nextMessageId !== "number") saved.nextMessageId = 1;
+      if (typeof saved.adminName !== "string") saved.adminName = "";
+      if (typeof saved.masterCode !== "string" || !/^\d{4}$/.test(saved.masterCode)) saved.masterCode = DEFAULT_MASTER_CODE;
+      if (!Array.isArray(saved.statuses) || saved.statuses.length === 0) saved.statuses = DEFAULT_STATUSES.map(s => ({ ...s }));
+      saved.people.forEach(p => {
+        if (!("draftPending" in p)) p.draftPending = null;
+        if (typeof p.personalNote !== "string") p.personalNote = "";
+      });
+      // pick up newly-added default departments (e.g. CSM, Onboarding) for existing saved states
+      ["CSM","Onboarding"].forEach(d => { if (!saved.departments.includes(d)) saved.departments.push(d); });
+      return saved;
+    }
+    return buildDefaultState();
+  }
+
+  let state = loadState();
+
+  // ---------- Identity: which real person is using THIS device/browser ----------
+  // Stored separately from the shared state blob because it is per-device, not shared data.
+  let myIdentity = null;
+  try { myIdentity = localStorage.getItem(IDENTITY_KEY) || null; } catch(e){}
+  if (myIdentity && myIdentity !== "admin" && !state.managers.find(m => m.id === myIdentity)) myIdentity = null;
+
+  function saveIdentity(id){
+    myIdentity = id;
+    try { localStorage.setItem(IDENTITY_KEY, id); } catch(e){}
+  }
+
+  function dmKey(a, b){ return [a, b].sort().join("::"); }
+
+  // ---------- Optional shared backend (Google Sheets + Apps Script) ----------
+  // Device-local, like identity: everyone pastes the SAME Web App URL into their own
+  // copy's Setup tab once. This is what makes "drafted and unavailable" real across
+  // separate devices instead of just this one browser's localStorage.
+  let backendUrl = null;
+  try { backendUrl = localStorage.getItem(BACKEND_KEY) || null; } catch(e){}
+  if (!backendUrl && HARDCODED_BACKEND_URL) backendUrl = HARDCODED_BACKEND_URL;
+  let backendStatus = backendUrl ? "connected" : "idle"; // idle | connecting | connected | error
+  let backendStatusMsg = backendUrl ? "Connected — checking for the latest shared data…" : "";
+  let backendPollTimer = null;
+
+  function backendGet(){
+    return fetch(backendUrl, { method: "GET" }).then(r => r.json());
+  }
+  function backendPost(action, extra){
+    // Sent as text/plain (no custom Content-Type) so the browser skips a CORS preflight
+    // request, which Google Apps Script Web Apps don't handle.
+    const body = JSON.stringify(Object.assign({ action }, extra || {}));
+    return fetch(backendUrl, { method: "POST", body }).then(r => r.json());
+  }
+  function persistLocalOnly(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+  function startBackendPolling(){
+    stopBackendPolling();
+    backendPollTimer = setInterval(function(){
+      if (!backendUrl) return;
+      const composer = document.getElementById("msgTextInput");
+      if (composer && composer.value.trim()) return; // don't clobber an in-progress chat message
+      backendGet().then(res => {
+        if (res && res.success && res.state) {
+          const incoming = JSON.stringify(res.state);
+          if (incoming !== JSON.stringify(state)) {
+            state = res.state;
+            persistLocalOnly();
+            withFocusPreserved(render);
+          }
+        }
+      }).catch(function(){ /* transient network hiccup -- next poll will retry */ });
+    }, 8000);
+  }
+  function stopBackendPolling(){
+    if (backendPollTimer) { clearInterval(backendPollTimer); backendPollTimer = null; }
+  }
+
+  async function connectBackend(){
+    const input = document.getElementById("backendUrlInput");
+    const url = input ? input.value.trim() : "";
+    if (!url) { alert("Paste the Web App URL from your deployed Google Apps Script first."); return; }
+    backendUrl = url;
+    try { localStorage.setItem(BACKEND_KEY, url); } catch(e){}
+    backendStatus = "connecting";
+    backendStatusMsg = "Connecting…";
+    withFocusPreserved(render);
+    try {
+      const res = await backendGet();
+      if (res && res.success && res.state && Array.isArray(res.state.people) && res.state.people.length) {
+        state = res.state;
+        persistLocalOnly();
+      } else {
+        await backendPost("saveState", { state });
+      }
+      backendStatus = "connected";
+      backendStatusMsg = "✅ Connected — this device syncs with the shared sheet every few seconds.";
+      startBackendPolling();
+    } catch(e) {
+      backendStatus = "error";
+      backendStatusMsg = "⚠️ Couldn't connect. Double-check the URL and that the Apps Script is deployed with access set to \"Anyone\".";
+    }
+    withFocusPreserved(render);
+  }
+
+  function disconnectBackend(){
+    backendUrl = null;
+    try { localStorage.removeItem(BACKEND_KEY); } catch(e){}
+    stopBackendPolling();
+    backendStatus = "idle";
+    backendStatusMsg = "";
+    withFocusPreserved(render);
+  }
+
+  // A 4-digit code required to CLAIM an identity: Admin always uses the master code;
+  // a manager's own board lock-code (once they set one in Setup) doubles as their identity code.
+  // If a manager hasn't set a code yet, claiming their identity is unprotected (soft/optional, like locking).
+  function identityCodeFor(val){
+    if (val === "admin") return state.masterCode;
+    const m = findManager(val);
+    return (m && m.lockCode) ? m.lockCode : null;
+  }
+
+  let activeTab = myIdentity ? (myIdentity === "admin" ? "global" : myIdentity) : (state.managers[0] ? state.managers[0].id : "global");
+  let searchQuery = "";
+  let deptFilterValue = "";
+  let sortStates = {};
+  let draggedId = null;
+  let draggedManagerId = null;
+  let unlockError = null;
+  let adminUnlockError = null;
+  let expandedNotes = new Set();
+  let bulkAddOpen = false;
+  let chatWidgetOpen = false;
+  let chatWidgetScope = "global";
+  let identityModalError = null;
+
+  function persist(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (backendUrl) {
+      backendPost("saveState", { state }).catch(function(){ /* saved locally either way; next successful sync catches this up */ });
+    }
+  }
+
+  function colorForIndex(i){ return COLOR_PALETTE[((i % COLOR_PALETTE.length) + COLOR_PALETTE.length) % COLOR_PALETTE.length]; }
+  function deptColor(dept){ const i = state.departments.indexOf(dept); return colorForIndex(i < 0 ? 0 : i); }
+  function managerColor(managerId){ const i = state.managers.findIndex(m => m.id === managerId); return colorForIndex((i < 0 ? 0 : i) + 8); }
+  function managerName(id){ const m = state.managers.find(x => x.id === id); return m ? m.name : "Unknown"; }
+  function findManager(id){ return state.managers.find(x => x.id === id) || null; }
+
+  function authorName(id){ return id === "admin" ? ((state.adminName || "").trim() || "Admin") : managerName(id); }
+  function authorColorFor(id){ return id === "admin" ? ADMIN_COLOR : managerColor(id); }
+
+  function statusById(id){ return state.statuses.find(s => s.id === id) || null; }
+  function statusIndex(id){ return state.statuses.findIndex(s => s.id === id); }
+  function statusLabelFor(id){ const s = statusById(id); return s ? s.label : id; }
+  function statusColorFor(id){ const s = statusById(id); return s ? s.color : "#888"; }
+  function isCatchStatus(id){ const s = statusById(id); return !!(s && s.isCatch); }
+  function isKeepStatus(id){ const s = statusById(id); return !!(s && s.isKeep); }
+
+  function findByDataset(className, key, value){
+    const els = document.querySelectorAll("." + className);
+    for (const el of els) { if (el.dataset[key] === value) return el; }
+    return null;
+  }
+
+  // ---------- Focus-preserving re-render ----------
+  function withFocusPreserved(fn){
+    const panelsEl = document.getElementById("tabPanels");
+    const active = document.activeElement;
+    let info = null;
+    if (active && panelsEl.contains(active)) {
+      info = {
+        id: active.id || null,
+        cls: active.className ? active.className.split(" ")[0] : null,
+        dataId: active.dataset ? (active.dataset.id ?? null) : null,
+        dataDept: active.dataset ? (active.dataset.dept ?? null) : null,
+        selStart: (typeof active.selectionStart === "number") ? active.selectionStart : null,
+        selEnd: (typeof active.selectionEnd === "number") ? active.selectionEnd : null
+      };
+    }
+    fn();
+    if (info) {
+      let el = null;
+      if (info.id) el = document.getElementById(info.id);
+      if (!el && info.cls) {
+        const candidates = panelsEl.querySelectorAll("." + info.cls);
+        for (const c of candidates) {
+          if (info.dataId != null && c.dataset.id !== info.dataId) continue;
+          if (info.dataDept != null && c.dataset.dept !== info.dataDept) continue;
+          el = c; break;
+        }
+      }
+      if (el) {
+        el.focus();
+        if (info.selStart != null && el.setSelectionRange) {
+          try { el.setSelectionRange(info.selStart, info.selEnd); } catch(e){}
+        }
+      }
+    }
+  }
+
+  // ---------- Mutations ----------
+  function logChange(p, fromStatus, toStatus){
+    state.changeLog.push({
+      id: state.nextChangeId++,
+      personId: p.id,
+      personName: p.name,
+      managerId: p.managerId,
+      dept: p.dept,
+      fromLabel: statusLabelFor(fromStatus),
+      toLabel: statusLabelFor(toStatus),
+      timestamp: new Date().toLocaleString()
+    });
+  }
+
+  function movePersonStatus(personId, status){
+    const p = state.people.find(x => x.id === personId);
+    if (!p) return;
+    const mgr = findManager(p.managerId);
+    if (mgr && mgr.locked) { alert("This board is locked. Enter the unlock code to make changes."); withFocusPreserved(render); return; }
+    if (p.status !== status) logChange(p, p.status, status);
+    p.status = status;
+    if (!isCatchStatus(status)) p.draftPending = null;
+    persist();
+    withFocusPreserved(render);
+  }
+
+  function addPerson(managerId){
+    const mgr = findManager(managerId);
+    if (mgr && mgr.locked) { alert("This board is locked. Enter the unlock code to make changes."); return; }
+    const nameInput = document.getElementById("newPersonName");
+    const deptSelect = document.getElementById("newPersonDept");
+    const name = nameInput ? nameInput.value.trim() : "";
+    const dept = deptSelect ? deptSelect.value : (state.departments[0] || "Unassigned");
+    if (!name) { alert("Enter the person's name."); return; }
+    const id = state.nextPersonId++;
+    state.people.push({ id, name, managerId, dept, status:"undecided", dualRole:"", draftPending:null, personalNote:"" });
+    persist();
+    withFocusPreserved(render);
+  }
+
+  function bulkAddUpload(managerId){
+    const mgr = findManager(managerId);
+    if (mgr && mgr.locked) { alert("This board is locked. Enter the unlock code to make changes."); return; }
+    const textarea = document.getElementById("bulkAddText");
+    const deptSelect = document.getElementById("bulkAddDept");
+    const raw = textarea ? textarea.value : "";
+    const dept = deptSelect ? deptSelect.value : (state.departments[0] || "Unassigned");
+    const names = raw.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+    if (names.length === 0) { alert("Paste at least one name first (one per line, or comma-separated)."); return; }
+    names.forEach(name => {
+      const id = state.nextPersonId++;
+      state.people.push({ id, name, managerId, dept, status:"undecided", dualRole:"", draftPending:null, personalNote:"" });
+    });
+    persist();
+    bulkAddOpen = false;
+    withFocusPreserved(render);
+    alert("Added " + names.length + (names.length === 1 ? " person" : " people") + " to " + mgr.name + "'s board.");
+  }
+
+  function resetManagerBoard(managerId){
+    const mgr = findManager(managerId);
+    if (mgr && mgr.locked) { alert("This board is locked. Enter the unlock code to make changes."); return; }
+    if (!confirm("Reset this manager's board? Status/dual-role/draft-note assignments for their current people will be cleared.")) return;
+    state.people.forEach(p => {
+      if (p.managerId === managerId) { p.status = "undecided"; p.dualRole = ""; p.draftPending = null; }
+    });
+    persist();
+    withFocusPreserved(render);
+  }
+
+  async function confirmDraft(personId){
+    const p = state.people.find(x => x.id === personId);
+    if (!p || !isCatchStatus(p.status)) return;
+    const pending = p.draftPending || {};
+    const toManagerId = pending.managerId;
+    if (!toManagerId) { alert("Select a manager to draft this person to first."); return; }
+    const destMgr = findManager(toManagerId);
+    if (destMgr && destMgr.locked) { alert("That manager's board is locked and can't receive new picks until they unlock it."); return; }
+    const note = (pending.note || "").trim();
+
+    if (backendUrl) {
+      // Route the draft through the shared backend, which holds a real lock server-side so
+      // two managers on two different devices genuinely cannot both win the same person.
+      let res;
+      try {
+        res = await backendPost("draftPerson", { personId: p.id, toManagerId, note });
+      } catch(e) {
+        alert("Couldn't reach the shared sheet to confirm this draft. Check your connection and try again — nothing was changed yet.");
+        return;
+      }
+      if (!res || !res.success) {
+        if (res && res.state) { state = res.state; persistLocalOnly(); }
+        withFocusPreserved(render);
+        alert("⚠️ Too late — " + (res && res.error ? res.error : (p.name + " is no longer available.")) + " The board has been refreshed with the latest picture.");
+        return;
+      }
+      state = res.state;
+      persistLocalOnly();
+      withFocusPreserved(render);
+      return;
+    }
+
+    // No shared backend configured yet -- original fully-local, single-device behavior.
+    const fromManagerId = p.managerId;
+    state.draftHistory.push({
+      id: state.nextDraftId++,
+      personId: p.id,
+      personName: p.name,
+      fromManagerId,
+      toManagerId,
+      dept: p.dept,
+      note
+    });
+    logChange(p, p.status, "keep");
+    p.managerId = toManagerId;
+    p.status = "keep";
+    p.dualRole = "";
+    p.draftPending = null;
+    persist();
+    withFocusPreserved(render);
+  }
+
+  function addDept(){
+    const input = document.getElementById("newDeptInput");
+    const name = input ? input.value.trim() : "";
+    if (!name) { alert("Enter a department name."); return; }
+    if (state.departments.includes(name)) { alert("That department already exists."); return; }
+    state.departments.push(name);
+    persist();
+    withFocusPreserved(render);
+  }
+
+  function renameDept(oldName){
+    const input = findByDataset("dept-rename-input", "dept", oldName);
+    const newName = input ? input.value.trim() : "";
+    if (!newName) { alert("Name cannot be empty."); return; }
+    if (newName !== oldName && state.departments.includes(newName)) { alert("That department already exists."); return; }
+    const idx = state.departments.indexOf(oldName);
+    if (idx === -1) return;
+    state.departments[idx] = newName;
+    state.people.forEach(p => {
+      if (p.dept === oldName) p.dept = newName;
+      if (p.dualRole === oldName) p.dualRole = newName;
+    });
+    persist();
+    withFocusPreserved(render);
+  }
+
+  function deleteDept(name){
+    if (state.departments.length <= 1) { alert("You need at least one department."); return; }
+    const count = state.people.filter(p => p.dept === name).length;
+    const msg = count > 0
+      ? `${count} people are currently in "${name}". They'll be moved to "Unassigned". Continue?`
+      : `Delete "${name}"?`;
+    if (!confirm(msg)) return;
+    state.departments = state.departments.filter(d => d !== name);
+    if (count > 0 && !state.departments.includes("Unassigned")) state.departments.push("Unassigned");
+    state.people.forEach(p => {
+      if (p.dept === name) p.dept = "Unassigned";
+      if (p.dualRole === name) p.dualRole = "";
+    });
+    persist();
+    withFocusPreserved(render);
+  }
+
+  function addStatus(){
+    const input = document.getElementById("newStatusInput");
+    const label = input ? input.value.trim() : "";
+    if (!label) { alert("Enter a status name."); return; }
+    if (state.statuses.some(s => s.label.toLowerCase() === label.toLowerCase())) { alert("That status already exists."); return; }
+    const id = "status-" + (state.nextStatusSeq++);
+    const color = colorForIndex(state.statuses.length + 3);
+    state.statuses.push({ id, label, color, isKeep:false, isCatch:false, deletable:true });
+    persist();
+    withFocusPreserved(render);
+  }
+
+  function renameStatus(id){
+    const input = findByDataset("status-rename-input", "id", id);
+    const label = input ? input.value.trim() : "";
+    if (!label) { alert("Name cannot be empty."); return; }
+    const s = statusById(id);
+    if (s) { s.label = label; persist(); withFocusPreserved(render); }
+  }
+
+  function deleteStatus(id){
+    const s = statusById(id);
+    if (!s || !s.deletable) { alert("This status is a core column and can't be deleted (you can still rename it)."); return; }
+    const count = state.people.filter(p => p.status === id).length;
+    const msg = count > 0
+      ? `${count} people are currently in "${s.label}". They'll be moved to "Undecided". Continue?`
+      : `Delete "${s.label}"?`;
+    if (!confirm(msg)) return;
+    state.statuses = state.statuses.filter(x => x.id !== id);
+    state.people.forEach(p => { if (p.status === id) { p.status = "undecided"; p.draftPending = null; } });
+    persist();
+    withFocusPreserved(render);
+  }
+
+  function toggleNoteBox(personId){
+    if (expandedNotes.has(personId)) expandedNotes.delete(personId);
+    else expandedNotes.add(personId);
+    withFocusPreserved(render);
+  }
+
+  function addManager(name){
+    if (!name) { alert("Enter a manager name."); return; }
+    const id = "m-" + (state.nextManagerSeq++);
+    state.managers.push({ id, name, lockCode:"", locked:false });
+    state.notes[id] = "";
+    persist();
+    activeTab = id;
+    searchQuery = ""; deptFilterValue = ""; unlockError = null; adminUnlockError = null; bulkAddOpen = false;
+    render();
+  }
+
+  function renameManager(id){
+    const input = findByDataset("manager-rename-input", "id", id);
+    const name = input ? input.value.trim() : "";
+    if (!name) { alert("Name cannot be empty."); return; }
+    const m = findManager(id);
+    if (m) { m.name = name; persist(); withFocusPreserved(render); }
+  }
+
+  function deleteManager(id){
+    const count = state.people.filter(p => p.managerId === id).length;
+    if (count > 0) { alert(`This manager still has ${count} people. Move or delete them first.`); return; }
+    if (state.managers.length <= 1) { alert("You need at least one manager."); return; }
+    if (!confirm("Delete this manager?")) return;
+    state.managers = state.managers.filter(m => m.id !== id);
+    delete state.notes[id];
+    Object.keys(state.dms).forEach(k => { if (k.split("::").includes(id)) delete state.dms[k]; });
+    if (activeTab === id) activeTab = state.managers[0].id;
+    if (chatWidgetScope === id) chatWidgetScope = "global";
+    if (myIdentity === id) { myIdentity = null; try { localStorage.removeItem(IDENTITY_KEY); } catch(e){} }
+    persist();
+    render();
+  }
+
+  function setLockCode(managerId){
+    const input = findByDataset("lockcode-input", "id", managerId);
+    const code = input ? input.value.trim() : "";
+    if (!CODE_PATTERN.test(code)) { alert("Enter a 4-digit code (numbers only)."); return; }
+    const m = findManager(managerId);
+    if (m) { m.lockCode = code; persist(); withFocusPreserved(render); alert("Lock code saved for " + m.name + ". This same code now also protects their identity."); }
+  }
+
+  function toggleLock(managerId){
+    const m = findManager(managerId);
+    if (!m) return;
+    if (!m.lockCode) { alert("Set a 4-digit code for this manager in the Setup tab first."); return; }
+    m.locked = true;
+    unlockError = null;
+    persist();
+    render();
+  }
+
+  function attemptUnlock(managerId){
+    const m = findManager(managerId);
+    if (!m) return;
+    const inputEl = document.getElementById("unlockCodeInput");
+    const code = inputEl ? inputEl.value : "";
+    if (code === m.lockCode || code === state.masterCode) {
+      m.locked = false;
+      unlockError = null;
+      persist();
+      render();
+    } else {
+      unlockError = { managerId, message: "Incorrect code. Try again or ask the admin." };
+      render();
+      const el = document.getElementById("unlockCodeInput");
+      if (el) { el.value = ""; el.focus(); }
+    }
+  }
+
+  function adminUnlockOne(managerId){
+    const input = document.getElementById("adminUnlockInput");
+    const code = input ? input.value : "";
+    if (code !== state.masterCode) { adminUnlockError = "Incorrect admin code."; withFocusPreserved(render); return; }
+    const m = findManager(managerId);
+    if (m) m.locked = false;
+    adminUnlockError = null;
+    persist();
+    render();
+  }
+
+  function adminUnlockAll(){
+    const input = document.getElementById("adminUnlockInput");
+    const code = input ? input.value : "";
+    if (code !== state.masterCode) { adminUnlockError = "Incorrect admin code."; withFocusPreserved(render); return; }
+    const anyLocked = state.managers.some(m => m.locked);
+    if (!anyLocked) { adminUnlockError = "No boards are currently locked."; withFocusPreserved(render); return; }
+    state.managers.forEach(m => { m.locked = false; });
+    adminUnlockError = null;
+    persist();
+    render();
+  }
+
+  function setAdminName(){
+    const input = document.getElementById("adminNameInput");
+    const name = input ? input.value.trim() : "";
+    state.adminName = name;
+    persist();
+    withFocusPreserved(render);
+    renderIdentityBadge();
+  }
+
+  function setMasterCode(){
+    const curInput = document.getElementById("masterCodeCurrentInput");
+    const newInput = document.getElementById("masterCodeNewInput");
+    const cur = curInput ? curInput.value.trim() : "";
+    const next = newInput ? newInput.value.trim() : "";
+    if (cur !== state.masterCode) { alert("Current admin code is incorrect."); return; }
+    if (!CODE_PATTERN.test(next)) { alert("Enter a new 4-digit code (numbers only)."); return; }
+    state.masterCode = next;
+    persist();
+    withFocusPreserved(render);
+    alert("Admin master code updated. Anyone still using the old code will no longer be able to unlock boards or claim the Admin identity.");
+  }
+
+  // ---------- Messaging: Team Chat (global, shared) + true 1:1 private DMs ----------
+  function dmPartnerOptions(){
+    const opts = [];
+    if (myIdentity !== "admin") opts.push({ id: "admin", label: "Message: " + authorName("admin") });
+    state.managers.forEach(m => { if (m.id !== myIdentity) opts.push({ id: m.id, label: "Message: " + m.name }); });
+    return opts;
+  }
+
+  function myVisibleMessageCount(){
+    let n = state.globalMessages.length;
+    if (myIdentity) {
+      Object.keys(state.dms).forEach(k => { if (k.split("::").includes(myIdentity)) n += state.dms[k].length; });
+    }
+    return n;
+  }
+
+  function chatScopeMessages(scope){
+    if (scope === "global") return state.globalMessages;
+    if (!myIdentity) return [];
+    return state.dms[dmKey(myIdentity, scope)] || [];
+  }
+
+  function postMessage(scope){
+    if (!myIdentity) return false;
+    const textInput = document.getElementById("msgTextInput");
+    const text = textInput ? textInput.value.trim() : "";
+    if (!text) return false;
+    const entry = { id: state.nextMessageId++, authorId: myIdentity, text, timestamp: new Date().toLocaleString() };
+    if (scope === "global") {
+      state.globalMessages.push(entry);
+    } else {
+      const key = dmKey(myIdentity, scope);
+      if (!state.dms[key]) state.dms[key] = [];
+      state.dms[key].push(entry);
+    }
+    persist();
+    renderTabsNav();
+    renderChatWidget();
+    return true;
+  }
+
+  // "Your Conversations" recap: every thread involving myIdentity that has at least one message,
+  // plus Team Chat. Exists mainly so identities without their own board tab (e.g. Admin) have a
+  // clear place to see where messages have landed, without clicking through every manager tab.
+  function myConversationsHTML(){
+    if (!myIdentity) return "";
+    const rows = [];
+    rows.push({ scope: "global", name: "Team Chat", msgs: state.globalMessages });
+    dmPartnerOptions().forEach(o => {
+      const msgs = state.dms[dmKey(myIdentity, o.id)] || [];
+      if (msgs.length) rows.push({ scope: o.id, name: o.label.replace("Message: ", ""), msgs });
+    });
+    const rowsHtml = rows.map(r => {
+      const last = r.msgs[r.msgs.length - 1];
+      const preview = last ? escapeHtml(authorName(last.authorId)) + ": " + escapeHtml(last.text) : "No messages yet";
+      return `
+        <div class="convo-row">
+          <span class="convo-name">${escapeHtml(r.name)}</span>
+          <span class="convo-preview">${preview}</span>
+          ${r.msgs.length ? `<span class="convo-count">${r.msgs.length}</span>` : ""}
+          <button class="btn open-convo-btn" data-scope="${r.scope}">Open</button>
+        </div>
+      `;
+    }).join("");
+    return `
+      <h2 style="font-size:18px;margin-bottom:8px;">Your Conversations</h2>
+      <p style="color:#888;font-size:13px;margin-top:0;margin-bottom:10px;">Messages sent to you as ${escapeHtml(authorName(myIdentity))} — click Open to jump into the chat bubble. This is especially useful for the Admin identity, which has no board tab of its own.</p>
+      <div class="convo-list">${rowsHtml || `<div class="convo-empty">No conversations yet.</div>`}</div>
+    `;
+  }
+
+  // ---------- Card / component HTML ----------
+  function personNoteBoxHTML(p, locked){
+    const dis = locked ? "disabled" : "";
+    const hasNote = !!(p.personalNote && p.personalNote.trim());
+    const expanded = expandedNotes.has(p.id);
+    const toggleBtn = `<button class="btn note-toggle-btn ${hasNote ? "has-note" : ""}" data-id="${p.id}">${hasNote ? "📝 Notes ●" : "📝 Notes"}</button>`;
+    const box = expanded ? `
+      <div class="person-note-box">
+        <div class="note-label">Notes for ${escapeHtml(p.name)} <span style="font-weight:400;text-transform:none;color:#999;">(shows up automatically in the Global &gt; Employee Notes list)</span></div>
+        <textarea class="person-note" data-id="${p.id}" placeholder="Add a note..." ${dis}>${escapeHtml(p.personalNote || "")}</textarea>
+      </div>
+    ` : "";
+    return toggleBtn + box;
+  }
+
+  function personCardHTML(p, locked){
+    const color = deptColor(p.dept);
+    const dis = locked ? "disabled" : "";
+    const moveOptions = state.statuses.map(s => `<option value="${s.id}" ${p.status===s.id?"selected":""}>${escapeHtml(s.label)}</option>`).join("");
+    return `
+      <div class="card" draggable="${locked ? 'false' : 'true'}" data-id="${p.id}">
+        <div class="name">${escapeHtml(p.name)}</div>
+        <div class="meta"><span class="badge" style="background:${color}">${escapeHtml(p.dept)}</span></div>
+        <div class="move-row">
+          <label>Move:</label>
+          <select class="move-select" data-id="${p.id}" ${dis}>
+            ${moveOptions}
+          </select>
+        </div>
+        <div class="dual-row">
+          <label>Dual role:</label>
+          <select class="dual-select" data-id="${p.id}" ${dis}>
+            <option value="">— none —</option>
+            ${state.departments.filter(d => d !== p.dept).map(d => `<option value="${escapeHtml(d)}" ${p.dualRole===d?"selected":""}>${escapeHtml(d)}</option>`).join("")}
+          </select>
+        </div>
+        ${personNoteBoxHTML(p, locked)}
+        ${isCatchStatus(p.status) ? draftBoxHTML(p, locked) : ""}
+      </div>
+    `;
+  }
+
+  function draftBoxHTML(p, locked){
+    const pending = p.draftPending || { note:"", managerId:"" };
+    const dis = locked ? "disabled" : "";
+    const options = state.managers.filter(m => m.id !== p.managerId)
+      .map(m => `<option value="${m.id}" ${pending.managerId===m.id?"selected":""}>${escapeHtml(m.name)}</option>`).join("");
+    return `
+      <div class="draft-box">
+        <div class="draft-label">Drafted By</div>
+        <textarea class="draft-note" data-id="${p.id}" placeholder="Reason / note..." ${dis}>${escapeHtml(pending.note || "")}</textarea>
+        <select class="draft-manager-select" data-id="${p.id}" ${dis}>
+          <option value="">— select manager —</option>
+          ${options}
+        </select>
+        <button class="btn primary draft-confirm-btn" data-id="${p.id}" ${dis}>Draft &amp; Move to Keep</button>
+      </div>
+    `;
+  }
+
+  // ---------- Shared summary block ----------
+  function summaryBlockHTML(peopleList, tableKey, includeManagerCol){
+    const total = peopleList.length;
+    const keepCount = peopleList.filter(p => isKeepStatus(p.status)).length;
+    const catchCount = peopleList.filter(p => isCatchStatus(p.status)).length;
+    const undecidedCount = total - keepCount - catchCount;
+    const catchPct = total ? (catchCount / total * 100) : 0;
+    const targetCatch = Math.round(total * 0.2);
+    const diff = targetCatch - catchCount;
+
+    let bannerClass = "met", bannerText = "";
+    if (total === 0) {
+      bannerClass = "short";
+      bannerText = "No people in this group yet.";
+    } else if (diff === 0) {
+      bannerClass = "met";
+      bannerText = `Target met: ${catchCount} of ${total} marked Catch — exactly the 20% target (${targetCatch}).`;
+    } else if (diff > 0) {
+      bannerClass = "short";
+      bannerText = `Below target: ${catchCount} of ${total} marked Catch (${catchPct.toFixed(1)}%). Need ${diff} more catch${diff===1?"":"es"} to reach 20% (${targetCatch}). ${undecidedCount} still undecided.`;
+    } else {
+      bannerClass = "over";
+      bannerText = `Over target: ${catchCount} of ${total} marked Catch (${catchPct.toFixed(1)}%), ${Math.abs(diff)} more than the 20% target (${targetCatch}).`;
+    }
+
+    const deptsUsed = state.departments.filter(d => peopleList.some(p => p.dept === d));
+    let deptRows = "";
+    let tK=0, tC=0, tU=0, tT=0, tB=0, tCov=0;
+    deptsUsed.forEach(d => {
+      const dp = peopleList.filter(p => p.dept === d);
+      const dTotal = dp.length;
+      const dKeep = dp.filter(p => isKeepStatus(p.status)).length;
+      const dCatch = dp.filter(p => isCatchStatus(p.status)).length;
+      const dUndec = dTotal - dKeep - dCatch;
+      const backupIn = peopleList.filter(p => p.dualRole===d && isKeepStatus(p.status) && p.dept!==d).length;
+      const coverage = dKeep + backupIn;
+      const pctCut = dTotal ? Math.round(dCatch/dTotal*100) : 0;
+      tK+=dKeep; tC+=dCatch; tU+=dUndec; tT+=dTotal; tB+=backupIn; tCov+=coverage;
+      deptRows += `<tr>
+        <td><span class="badge" style="background:${deptColor(d)}">${escapeHtml(d)}</span></td>
+        <td class="num">${dTotal}</td><td class="num">${dKeep}</td><td class="num">${dCatch}</td>
+        <td class="num">${dUndec}</td><td class="num">${backupIn}</td><td class="num">${coverage}</td>
+        <td class="num">${pctCut}%</td>
+      </tr>`;
+    });
+    const deptTotalsRow = `<tr class="totals"><td>Total</td><td class="num">${tT}</td><td class="num">${tK}</td><td class="num">${tC}</td><td class="num">${tU}</td><td class="num">${tB}</td><td class="num">${tCov}</td><td class="num">${tT?Math.round(tC/tT*100):0}%</td></tr>`;
+
+    if (!sortStates[tableKey]) sortStates[tableKey] = { col:"dept", dir:"asc" };
+    const { col, dir } = sortStates[tableKey];
+    const mult = dir === "asc" ? 1 : -1;
+    const sorted = [...peopleList].sort((a,b) => {
+      let cmp = 0;
+      if (col === "name") cmp = a.name.localeCompare(b.name);
+      else if (col === "dept") cmp = state.departments.indexOf(a.dept) - state.departments.indexOf(b.dept);
+      else if (col === "status") cmp = statusIndex(a.status) - statusIndex(b.status);
+      else if (col === "dualRole") { const av = a.dualRole || "￿"; const bv = b.dualRole || "￿"; cmp = av.localeCompare(bv); }
+      else if (col === "manager") cmp = managerName(a.managerId).localeCompare(managerName(b.managerId));
+      if (cmp === 0) cmp = a.name.localeCompare(b.name);
+      return cmp * mult;
+    });
+
+    function arrow(c){ return sortStates[tableKey].col === c ? (sortStates[tableKey].dir === "asc" ? "▲" : "▼") : ""; }
+    function activeCls(c){ return sortStates[tableKey].col === c ? "active" : ""; }
+
+    const rosterRows = sorted.map(p => `
+      <tr>
+        <td>${escapeHtml(p.name)}</td>
+        ${includeManagerCol ? `<td><span class="badge" style="background:${managerColor(p.managerId)}">${escapeHtml(managerName(p.managerId))}</span></td>` : ""}
+        <td><span class="badge" style="background:${deptColor(p.dept)}">${escapeHtml(p.dept)}</span></td>
+        <td style="font-weight:600;color:${statusColorFor(p.status)};">${escapeHtml(statusLabelFor(p.status))}</td>
+        <td>${p.dualRole ? `<span class="badge" style="background:${deptColor(p.dualRole)}">${escapeHtml(p.dualRole)}</span>` : '<span style="color:#bbb;">—</span>'}</td>
+      </tr>
+    `).join("");
+
+    const colCount = includeManagerCol ? 5 : 4;
+
+    const statusCardsHTML = state.statuses.map(s => {
+      const cnt = peopleList.filter(p => p.status === s.id).length;
+      const pct = total ? Math.round(cnt/total*100) : 0;
+      return `<div class="stat-card" style="border-top:3px solid ${s.color};"><div class="num" style="color:${s.color};">${cnt} (${pct}%)</div><div class="label">${escapeHtml(s.label)}</div></div>`;
+    }).join("");
+
+    return `
+      <div class="target-banner ${bannerClass}" style="margin-bottom:18px;">${bannerText}</div>
+      <div class="stat-row">
+        <div class="stat-card"><div class="num">${total}</div><div class="label">Total</div></div>
+        ${statusCardsHTML}
+        <div class="stat-card target"><div class="num">${catchPct.toFixed(1)}%</div><div class="label">Catch % of Total</div></div>
+      </div>
+
+      <table>
+        <caption>Headcount by Department</caption>
+        <thead><tr>
+          <th>Department</th><th class="num">Total</th><th class="num">Keep</th><th class="num">Catch</th>
+          <th class="num">Undecided</th><th class="num">Dual-Role Backup In</th><th class="num">Effective Coverage</th><th class="num">% of Dept Cut</th>
+        </tr></thead>
+        <tbody>${deptRows ? (deptRows + deptTotalsRow) : `<tr><td colspan="8" style="text-align:center;color:#999;">No departments in use yet</td></tr>`}</tbody>
+      </table>
+
+      <table>
+        <caption>Who's Where — Final Roster <span style="font-weight:400;font-size:12px;color:#888;">(click a column header to sort)</span></caption>
+        <thead><tr>
+          <th class="sortable ${activeCls('name')}" data-sort-key="${tableKey}" data-sort-col="name">Name<span class="sort-arrow">${arrow('name')}</span></th>
+          ${includeManagerCol ? `<th class="sortable ${activeCls('manager')}" data-sort-key="${tableKey}" data-sort-col="manager">Manager<span class="sort-arrow">${arrow('manager')}</span></th>` : ""}
+          <th class="sortable ${activeCls('dept')}" data-sort-key="${tableKey}" data-sort-col="dept">Department<span class="sort-arrow">${arrow('dept')}</span></th>
+          <th class="sortable ${activeCls('status')}" data-sort-key="${tableKey}" data-sort-col="status">Status<span class="sort-arrow">${arrow('status')}</span></th>
+          <th class="sortable ${activeCls('dualRole')}" data-sort-key="${tableKey}" data-sort-col="dualRole">Dual Role<span class="sort-arrow">${arrow('dualRole')}</span></th>
+        </tr></thead>
+        <tbody>${rosterRows || `<tr><td colspan="${colCount}" style="text-align:center;color:#999;">No one here yet</td></tr>`}</tbody>
+      </table>
+    `;
+  }
+
+  // ---------- Change log table (shared by manager + global views) ----------
+  function changeLogTableHTML(filterManagerId){
+    const entries = filterManagerId
+      ? state.changeLog.filter(c => c.managerId === filterManagerId)
+      : state.changeLog;
+    const rows = entries.length ? entries.slice().reverse().map(c => `
+      <tr>
+        <td>${escapeHtml(c.personName)}</td>
+        ${filterManagerId ? "" : `<td><span class="badge" style="background:${managerColor(c.managerId)}">${escapeHtml(managerName(c.managerId))}</span></td>`}
+        <td><span class="badge" style="background:${deptColor(c.dept)}">${escapeHtml(c.dept)}</span></td>
+        <td>${escapeHtml(c.fromLabel)} → ${escapeHtml(c.toLabel)}</td>
+        <td style="color:#888;">${escapeHtml(c.timestamp)}</td>
+      </tr>
+    `).join("") : `<tr><td colspan="${filterManagerId ? 4 : 5}" style="text-align:center;color:#999;">No status changes logged yet</td></tr>`;
+
+    return `
+      <table style="margin-top:22px;">
+        <caption>Change Log <span style="font-weight:400;font-size:12px;color:#888;">(every status move, most recent first)</span></caption>
+        <thead><tr>
+          <th>Name</th>
+          ${filterManagerId ? "" : "<th>Manager</th>"}
+          <th>Dept</th><th>Change</th><th>When</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+  }
+
+  // ---------- Panel builders ----------
+  function managerPanelHTML(managerId){
+    const manager = findManager(managerId);
+    if (!manager) return "<p>Manager not found.</p>";
+    const locked = !!manager.locked;
+    const people = state.people.filter(p => p.managerId === managerId);
+
+    const q = searchQuery.trim().toLowerCase();
+    const df = deptFilterValue;
+
+    function colHTML(s){
+      const all = people.filter(p => p.status === s.id);
+      const shown = all.filter(p => (!df || p.dept === df) && (!q || p.name.toLowerCase().includes(q)));
+      const cards = shown.length ? shown.map(p => personCardHTML(p, locked)).join("") : `<div class="empty-hint">Drop people here</div>`;
+      return `
+        <div class="column" data-status="${s.id}">
+          <div class="column-head" style="background:${s.color}1A; color:${s.color};">${escapeHtml(s.label)} <span class="count">${all.length}</span></div>
+          <div class="column-body" data-status="${s.id}" data-manager-id="${managerId}">${cards}</div>
+        </div>
+      `;
+    }
+
+    const deptOptions = state.departments.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
+
+    const lockSection = locked ? `
+      <div class="lock-banner">
+        <div class="lock-banner-title">Locked — view only</div>
+        <div class="lock-banner-sub">Enter ${escapeHtml(manager.name)}'s code or the admin code to make changes.</div>
+        <div class="unlock-form">
+          <input type="password" id="unlockCodeInput" placeholder="Enter code">
+          <button class="btn primary unlock-btn">Unlock</button>
+        </div>
+        ${unlockError && unlockError.managerId === managerId ? `<div class="unlock-error">${escapeHtml(unlockError.message)}</div>` : ""}
+      </div>
+    ` : "";
+
+    const bulkAddBox = (!locked && bulkAddOpen) ? `
+      <div class="bulk-add-box no-print">
+        <div class="bulk-add-label">Paste a list of names — one per line, or comma/semicolon separated — pick a department, then Upload. They'll all be added as Undecided.</div>
+        <textarea id="bulkAddText" placeholder="Jane Smith&#10;John Doe&#10;Alex Rivera"></textarea>
+        <div class="bulk-add-row">
+          <select id="bulkAddDept">${deptOptions}</select>
+          <button class="btn primary" id="bulkAddUploadBtn" data-manager-id="${managerId}">Upload</button>
+          <button class="btn" id="bulkAddCancelBtn">Cancel</button>
+        </div>
+      </div>
+    ` : "";
+
+    const toolbarAndAdd = locked ? "" : `
+      <div class="toolbar no-print">
+        <input type="text" id="searchBox" placeholder="Search name..." value="${escapeHtml(searchQuery)}">
+        <select id="deptFilter">
+          <option value="">All departments</option>
+          ${deptOptions}
+        </select>
+        <div class="spacer"></div>
+        <button class="btn lock-toggle-btn">Lock Board</button>
+        <button class="btn danger" data-action="reset-manager" data-id="${managerId}">Reset Board</button>
+      </div>
+      <div class="add-person-form no-print">
+        <input type="text" id="newPersonName" placeholder="New person's name">
+        <select id="newPersonDept">${deptOptions}</select>
+        <button class="btn primary add-person-btn" data-manager-id="${managerId}">+ Add Person</button>
+        <button class="btn bulk-add-toggle-btn">${bulkAddOpen ? "Hide Bulk Add" : "📋 Bulk Add"}</button>
+      </div>
+      ${bulkAddBox}
+    `;
+
+    return `
+      <div class="print-only print-title">Catch or Keep — ${escapeHtml(manager.name)}'s Board</div>
+      <div class="print-only print-subtitle">Generated ${new Date().toLocaleString()}</div>
+      ${lockSection}
+      ${toolbarAndAdd}
+      <div class="board no-print">
+        ${state.statuses.map(s => colHTML(s)).join("")}
+      </div>
+      <p class="chat-hint no-print">💬 Use the chat bubble in the bottom-right corner to privately message ${escapeHtml(manager.name)} or message the team.</p>
+
+      <div class="summary-section" style="margin-top:26px;">
+        <h2 style="font-size:18px;margin-bottom:12px;">${escapeHtml(manager.name)} — Summary</h2>
+        ${summaryBlockHTML(people, "mgr-" + managerId, false)}
+        ${changeLogTableHTML(managerId)}
+        <div style="margin-top:20px;">
+          <div class="notes-hint">Notes / rationale for ${escapeHtml(manager.name)}'s picks — also visible to everyone on the Global tab<span class="save-indicator" id="saveIndicator-${managerId}">Saved</span></div>
+          <textarea id="notesArea" data-notes-key="${managerId}" placeholder="Notes...">${escapeHtml(state.notes[managerId] || "")}</textarea>
+        </div>
+      </div>
+    `;
+  }
+
+  function globalPanelHTML(){
+    const all = state.people;
+    const catchPool = all.filter(p => isCatchStatus(p.status));
+
+    const poolRows = catchPool.length ? catchPool.map(p => {
+      const srcMgr = findManager(p.managerId);
+      const lockIcon = srcMgr && srcMgr.locked ? " 🔒" : "";
+      return `
+        <div class="card" data-id="${p.id}">
+          <div class="name">${escapeHtml(p.name)}</div>
+          <div class="meta">
+            <span class="badge" style="background:${managerColor(p.managerId)}">From: ${escapeHtml(managerName(p.managerId))}${lockIcon}</span>
+            <span class="badge" style="background:${deptColor(p.dept)}">${escapeHtml(p.dept)}</span>
+            <span class="badge" style="background:${statusColorFor(p.status)}">${escapeHtml(statusLabelFor(p.status))}</span>
+          </div>
+          ${personNoteBoxHTML(p, false)}
+          ${draftBoxHTML(p, false)}
+        </div>
+      `;
+    }).join("") : `<div class="empty-hint">No one is currently in the Catch pool.</div>`;
+
+    const notedPeople = all.filter(p => p.personalNote && p.personalNote.trim());
+    const notesTableRows = notedPeople.length ? notedPeople.map(p => `
+      <tr>
+        <td>${escapeHtml(p.name)}</td>
+        <td><span class="badge" style="background:${managerColor(p.managerId)}">${escapeHtml(managerName(p.managerId))}</span></td>
+        <td><span class="badge" style="background:${deptColor(p.dept)}">${escapeHtml(p.dept)}</span></td>
+        <td style="font-weight:600;color:${statusColorFor(p.status)};">${escapeHtml(statusLabelFor(p.status))}</td>
+        <td>${escapeHtml(p.personalNote)}</td>
+      </tr>
+    `).join("") : `<tr><td colspan="5" style="text-align:center;color:#999;">No employee notes yet</td></tr>`;
+
+    const managerNotesRows = state.managers.filter(m => (state.notes[m.id] || "").trim()).map(m => `
+      <tr>
+        <td><span class="badge" style="background:${managerColor(m.id)}">${escapeHtml(m.name)}</span></td>
+        <td>${escapeHtml(state.notes[m.id])}</td>
+      </tr>
+    `).join("");
+
+    const historyRows = state.draftHistory.length ? state.draftHistory.slice().reverse().map(h => `
+      <tr>
+        <td>${escapeHtml(h.personName)}</td>
+        <td><span class="badge" style="background:${managerColor(h.fromManagerId)}">${escapeHtml(managerName(h.fromManagerId))}</span></td>
+        <td><span class="badge" style="background:${managerColor(h.toManagerId)}">${escapeHtml(managerName(h.toManagerId))}</span></td>
+        <td><span class="badge" style="background:${deptColor(h.dept)}">${escapeHtml(h.dept)}</span></td>
+        <td>${h.note ? escapeHtml(h.note) : '<span style="color:#bbb;">—</span>'}</td>
+      </tr>
+    `).join("") : `<tr><td colspan="5" style="text-align:center;color:#999;">No drafts completed yet</td></tr>`;
+
+    const managerRows = state.managers.map(m => {
+      const mp = all.filter(p => p.managerId === m.id);
+      const t = mp.length, k = mp.filter(p=>isKeepStatus(p.status)).length, c = mp.filter(p=>isCatchStatus(p.status)).length, u = t-k-c;
+      return `<tr>
+        <td><span class="badge" style="background:${managerColor(m.id)}">${escapeHtml(m.name)}${m.locked ? " 🔒" : ""}</span></td>
+        <td class="num">${t}</td><td class="num">${k}</td><td class="num">${c}</td><td class="num">${u}</td>
+        <td class="num">${t?Math.round(c/t*100):0}%</td>
+      </tr>`;
+    }).join("");
+
+    const isAdmin = myIdentity === "admin";
+
+    const adminOnlySections = isAdmin ? `
+      <table style="margin-top:22px;">
+        <caption>Draft History</caption>
+        <thead><tr><th>Name</th><th>From</th><th>To</th><th>Dept</th><th>Note</th></tr></thead>
+        <tbody>${historyRows}</tbody>
+      </table>
+
+      <table style="margin-top:22px;">
+        <caption>Employee Notes <span style="font-weight:400;font-size:12px;color:#888;">(auto-collected from every manager's board — click 📝 Notes on any card to add one)</span></caption>
+        <thead><tr><th>Name</th><th>Manager</th><th>Dept</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody>${notesTableRows}</tbody>
+      </table>
+
+      <table style="margin-top:22px;">
+        <caption>Manager Notes <span style="font-weight:400;font-size:12px;color:#888;">(the rationale textarea from each manager's own tab)</span></caption>
+        <thead><tr><th>Manager</th><th>Notes</th></tr></thead>
+        <tbody>${managerNotesRows || `<tr><td colspan="2" style="text-align:center;color:#999;">No manager notes yet</td></tr>`}</tbody>
+      </table>
+
+      <div class="summary-section" style="margin-top:30px;">
+        <h2 style="font-size:20px;margin-bottom:12px;">Global Summary — All Managers</h2>
+        ${summaryBlockHTML(all, "global", true)}
+
+        <table style="margin-top:22px;">
+          <caption>By Manager</caption>
+          <thead><tr><th>Manager</th><th class="num">Total</th><th class="num">Keep</th><th class="num">Catch</th><th class="num">Undecided</th><th class="num">Catch %</th></tr></thead>
+          <tbody>${managerRows}</tbody>
+        </table>
+
+        ${changeLogTableHTML(null)}
+
+        <div style="margin-top:20px;">
+          <div class="notes-hint">Global notes<span class="save-indicator" id="saveIndicator-global">Saved</span></div>
+          <textarea id="notesArea" data-notes-key="global" placeholder="Notes...">${escapeHtml(state.notes.global || "")}</textarea>
+        </div>
+      </div>
+    ` : `
+      <div class="lock-banner" style="margin-top:26px;">
+        <div class="lock-banner-title">🔒 Admin-only summary</div>
+        <div class="lock-banner-sub">The full company report — headcount stats, draft history, everyone's notes, and the change log — is visible to the Admin identity only. You can still see and claim people from the Catch Pool above, and use the chat bubble to message the team or any manager.</div>
+      </div>
+    `;
+
+    return `
+      <div class="print-only print-title">Catch or Keep Global — Workforce Planning Summary</div>
+      <div class="print-only print-subtitle">Generated ${new Date().toLocaleString()}</div>
+
+      <p class="chat-hint no-print">💬 Use the chat bubble in the bottom-right corner to message the team or privately message a specific manager.</p>
+      <div class="no-print">${myConversationsHTML()}</div>
+
+      <h2 style="font-size:20px;margin-bottom:6px;">Catch Pool</h2>
+      <p style="color:#888;font-size:13px;margin-top:0;margin-bottom:14px;">People currently marked Catch, available to be drafted by another manager.</p>
+      <div class="catchpool">${poolRows}</div>
+
+      ${adminOnlySections}
+    `;
+  }
+
+  function setupPanelHTML(){
+    const statusRows = state.statuses.map(s => `
+      <div class="setup-row">
+        <span class="badge" style="background:${s.color};min-width:16px;">&nbsp;</span>
+        <input type="text" class="status-rename-input" data-id="${s.id}" value="${escapeHtml(s.label)}">
+        <button class="btn status-rename-btn" data-id="${s.id}">Rename</button>
+        ${s.deletable ? `<button class="btn danger status-delete-btn" data-id="${s.id}">Delete</button>` : `<span class="setup-note">Core column — can't be deleted</span>`}
+      </div>
+    `).join("");
+
+    const deptRows = state.departments.map(d => `
+      <div class="setup-row">
+        <input type="text" class="dept-rename-input" data-dept="${escapeHtml(d)}" value="${escapeHtml(d)}">
+        <button class="btn dept-rename-btn" data-dept="${escapeHtml(d)}">Rename</button>
+        <button class="btn danger dept-delete-btn" data-dept="${escapeHtml(d)}">Delete</button>
+      </div>
+    `).join("");
+
+    const managerRows = state.managers.map(m => `
+      <div class="setup-row">
+        <input type="text" class="manager-rename-input" data-id="${m.id}" value="${escapeHtml(m.name)}">
+        <button class="btn manager-rename-btn" data-id="${m.id}">Rename</button>
+        <button class="btn danger manager-delete-btn" data-id="${m.id}">Delete</button>
+      </div>
+      <div class="setup-row" style="margin-top:-2px;margin-bottom:16px;padding-left:2px;">
+        <span class="setup-note">${m.lockCode ? "Code set ✓" : "No code set"}${m.locked ? " · currently LOCKED" : ""}</span>
+        <input type="password" class="lockcode-input" data-id="${m.id}" placeholder="4-digit code" maxlength="4" inputmode="numeric">
+        <button class="btn set-lockcode-btn" data-id="${m.id}">Save Code</button>
+        ${m.locked ? `<button class="btn admin-unlock-btn" data-id="${m.id}">Unlock (admin code)</button>` : ""}
+      </div>
+    `).join("");
+
+    const anyLocked = state.managers.some(m => m.locked);
+
+    return `
+      <h2 style="font-size:18px;">🔗 Shared Google Sheet (optional)</h2>
+      <p style="color:#666;font-size:13px;">Paste the URL of a deployed Google Apps Script Web App here and this board syncs automatically with every other manager's copy of this file — no other setup, just share the same link with everyone. It also closes the "drafted by two people" risk: whoever clicks Draft &amp; Move to Keep first wins, and the other manager is told right away that the person is no longer available. Leave this blank to keep using this device only, with no syncing.</p>
+      <div class="setup-row">
+        <input type="text" id="backendUrlInput" placeholder="https://script.google.com/macros/s/XXXXXXXX/exec" value="${escapeHtml(backendUrl || "")}">
+        <button class="btn primary" id="connectBackendBtn">${backendUrl ? "Reconnect" : "Connect"}</button>
+        ${backendUrl ? `<button class="btn danger" id="disconnectBackendBtn">Disconnect</button>` : ""}
+      </div>
+      ${backendStatusMsg ? `<p id="backendStatusLine" style="font-size:12px;margin-top:-4px;color:${backendStatus === "error" ? "#c0392b" : (backendStatus === "connected" ? "#1e8e5a" : "#777")};">${escapeHtml(backendStatusMsg)}</p>` : ""}
+
+      <h2 style="font-size:18px;margin-top:30px;">Your Identity</h2>
+      <p style="color:#666;font-size:13px;">You're currently viewing this device as <strong>${myIdentity ? escapeHtml(authorName(myIdentity)) : "not set"}</strong>. This controls which name your chat messages are sent under and which board opens by default on this device. Switching to a manager's identity requires their 4-digit code (set below) once they've set one — that's what keeps someone else from posing as them or reading their private messages.</p>
+      <div class="setup-row">
+        <button class="btn primary" id="setupChangeIdentityBtn">Switch identity on this device</button>
+      </div>
+
+      <h2 style="font-size:18px;margin-top:30px;">Admin / Executive</h2>
+      <p style="color:#666;font-size:13px;">This name appears in large letters in the watermark on every page (alongside the confidentiality stamp), and is used as the "Admin" name if someone identifies as Admin. Leave blank to show just the confidentiality stamp and label messages as "Admin". The Admin identity always requires the master code below.</p>
+      <div class="setup-row">
+        <input type="text" id="adminNameInput" placeholder="Admin / Executive name" value="${escapeHtml(state.adminName || "")}">
+        <button class="btn primary" id="saveAdminNameBtn">Save</button>
+      </div>
+
+      <h2 style="font-size:18px;margin-top:30px;">Admin Master Code</h2>
+      <p style="color:#666;font-size:13px;">This code unlocks any locked board and is the only way to claim the Admin identity — which is the only identity that can see the full company-wide summary, draft history, and everyone's notes on the Global tab. Change it any time you've shared it more widely than you'd like; anyone still using the old code loses admin access immediately.</p>
+      <div class="setup-row">
+        <input type="password" id="masterCodeCurrentInput" placeholder="Current admin code" maxlength="4" inputmode="numeric">
+        <input type="password" id="masterCodeNewInput" placeholder="New 4-digit code" maxlength="4" inputmode="numeric">
+        <button class="btn primary" id="saveMasterCodeBtn">Update Code</button>
+      </div>
+
+      <h2 style="font-size:18px;margin-top:30px;">Board Statuses</h2>
+      <p style="color:#666;font-size:13px;">These are the columns every board uses (Undecided, Keep, Catch by default). Add a new one any time — no rebuild needed. Undecided/Keep/Catch are core to the draft workflow and can be renamed but not deleted.</p>
+      ${statusRows}
+      <div class="setup-row">
+        <input type="text" id="newStatusInput" placeholder="New status name (e.g. Hold, Transfer Pending)">
+        <button class="btn primary" id="addStatusBtn">+ Add Status</button>
+      </div>
+
+      <h2 style="font-size:18px;margin-top:30px;">Departments</h2>
+      <p style="color:#666;font-size:13px;">Rename or remove departments used across all managers.</p>
+      ${deptRows}
+      <div class="setup-row">
+        <input type="text" id="newDeptInput" placeholder="New department name">
+        <button class="btn primary" id="addDeptBtn">+ Add Department</button>
+      </div>
+
+      <h2 style="font-size:18px;margin-top:30px;">Managers</h2>
+      <p style="color:#666;font-size:13px;">Rename managers, set their 4-digit code, or remove a manager with no people assigned. Drag manager tabs in the nav bar above to reorder them. Each manager's code doubles as their board-lock code AND the code required for anyone (including them) to select that identity.</p>
+      ${managerRows}
+      <div class="setup-row">
+        <input type="text" id="newManagerInput" placeholder="New manager name">
+        <button class="btn primary" id="addManagerBtn">+ Add Manager</button>
+      </div>
+
+      <h2 style="font-size:18px;margin-top:30px;">Admin Unlock</h2>
+      <p style="color:#666;font-size:13px;">Enter the admin code once to unlock a specific board above (use its "Unlock (admin code)" button) or every locked board at once.</p>
+      <div class="setup-row">
+        <input type="password" id="adminUnlockInput" placeholder="Admin code">
+        <button class="btn primary" id="adminUnlockAllBtn" ${anyLocked ? "" : "disabled"}>Unlock All Boards</button>
+      </div>
+      ${adminUnlockError ? `<div class="unlock-error">${escapeHtml(adminUnlockError)}</div>` : ""}
+      ${!anyLocked ? `<p style="color:#999;font-size:12px;">No boards are currently locked.</p>` : ""}
+    `;
+  }
+
+  // ---------- Top-level render ----------
+  function renderTabsNav(){
+    const nav = document.getElementById("tabsNav");
+    let html = "";
+    state.managers.forEach(m => {
+      let badgeCount = 0;
+      if (myIdentity && m.id !== myIdentity) {
+        badgeCount = (state.dms[dmKey(myIdentity, m.id)] || []).length;
+      }
+      html += `<button class="tab-btn ${activeTab===m.id?"active":""}" draggable="true" data-tab="${m.id}">${escapeHtml(m.name)}${m.locked ? " 🔒" : ""}${badgeCount ? " 💬"+badgeCount : ""}</button>`;
+    });
+    const globalMsgCount = state.globalMessages.length;
+    html += `<button class="tab-btn ${activeTab==="global"?"active":""}" data-tab="global">Global${globalMsgCount ? " 💬"+globalMsgCount : ""}</button>`;
+    html += `<button class="tab-btn ${activeTab==="setup"?"active":""}" data-tab="setup">Setup</button>`;
+    html += `<button class="tab-add-btn">+ Manager</button>`;
+    nav.innerHTML = html;
+  }
+
+  function renderIdentityBadge(){
+    const el = document.getElementById("identityBadge");
+    if (!el) return;
+    el.innerHTML = myIdentity
+      ? `Viewing as <strong>${escapeHtml(authorName(myIdentity))}</strong> <button class="btn identity-change-btn" id="changeIdentityBtn">Change</button>`
+      : `<button class="btn primary identity-change-btn" id="changeIdentityBtn">Who are you?</button>`;
+  }
+
+  function renderIdentityModal(show, preselect){
+    const overlay = document.getElementById("identityModalOverlay");
+    if (!overlay) return;
+    if (!show) { overlay.style.display = "none"; overlay.innerHTML = ""; identityModalError = null; return; }
+    overlay.style.display = "flex";
+    const selectedVal = preselect || myIdentity || "admin";
+    const options = `<option value="admin" ${selectedVal==="admin"?"selected":""}>Admin / Executive${state.adminName ? " (" + escapeHtml(state.adminName) + ")" : ""}</option>` +
+      state.managers.map(m => `<option value="${m.id}" ${selectedVal===m.id?"selected":""}>${escapeHtml(m.name)}</option>`).join("");
+    const canCancel = !!myIdentity;
+    const required = identityCodeFor(selectedVal);
+    const codeSectionHtml = required ? `
+        <input type="password" id="identityCodeInput" maxlength="4" inputmode="numeric" placeholder="4-digit code">
+        <p class="identity-code-hint">Enter ${selectedVal==="admin" ? "the admin" : escapeHtml(managerName(selectedVal)) + "'s"} code to continue.</p>
+      ` : `
+        <p class="identity-code-hint">${selectedVal==="admin" ? "" : escapeHtml(managerName(selectedVal)) + " hasn't set a code yet — anyone can select this identity until they set one in Setup."}</p>
+      `;
+    overlay.innerHTML = `
+      <div class="identity-modal">
+        <h2>Who are you?</h2>
+        <p>Pick your name so this tool knows which board is yours, lands you there automatically, and attributes your chat messages correctly. This is saved on this device/browser only — everyone sets it once on their own computer.</p>
+        <select id="identitySelect">${options}</select>
+        ${codeSectionHtml}
+        ${identityModalError ? `<div class="unlock-error" style="margin:-4px 0 14px 0;">${escapeHtml(identityModalError)}</div>` : ""}
+        <div class="identity-modal-actions">
+          ${canCancel ? '<button class="btn" id="identityCancelBtn">Cancel</button>' : ""}
+          <button class="btn primary" id="identityConfirmBtn">Confirm</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function attemptIdentityConfirm(){
+    const sel = document.getElementById("identitySelect");
+    const val = sel ? sel.value : null;
+    if (!val) return;
+    const required = identityCodeFor(val);
+    if (required) {
+      const codeInput = document.getElementById("identityCodeInput");
+      const entered = codeInput ? codeInput.value.trim() : "";
+      if (entered !== required) {
+        identityModalError = "Incorrect code.";
+        renderIdentityModal(true, val);
+        const el = document.getElementById("identityCodeInput");
+        if (el) { el.value = ""; el.focus(); }
+        return;
+      }
+    }
+    identityModalError = null;
+    saveIdentity(val);
+    renderIdentityModal(false);
+    activeTab = (val === "admin") ? "global" : val;
+    chatWidgetScope = "global";
+    render();
+  }
+
+  function renderChatWidget(){
+    const panel = document.getElementById("chatPanel");
+    const countEl = document.getElementById("chatToggleCount");
+    if (!panel || !countEl) return;
+    const total = myVisibleMessageCount();
+    if (total > 0) { countEl.textContent = String(total); countEl.style.display = "flex"; }
+    else { countEl.textContent = ""; countEl.style.display = "none"; }
+
+    if (!chatWidgetOpen) { panel.style.display = "none"; panel.innerHTML = ""; return; }
+
+    if (!myIdentity) { panel.style.display = "none"; renderIdentityModal(true); return; }
+
+    panel.style.display = "flex";
+
+    if (chatWidgetScope !== "global") {
+      const validPartner = chatWidgetScope === "admin" ? true : !!findManager(chatWidgetScope);
+      if (!validPartner || chatWidgetScope === myIdentity) chatWidgetScope = "global";
+    }
+
+    const partnerOpts = dmPartnerOptions();
+    const scopeOptions = `<option value="global" ${chatWidgetScope==="global"?"selected":""}>💬 Message the team</option>` +
+      partnerOpts.map(o => `<option value="${o.id}" ${chatWidgetScope===o.id?"selected":""}>${escapeHtml(o.label)}</option>`).join("");
+
+    const scopeHint = chatWidgetScope === "global"
+      ? "Visible to everyone — team-wide chat."
+      : `Private — only you (${escapeHtml(authorName(myIdentity))}) and ${escapeHtml(authorName(chatWidgetScope))} can see this thread.`;
+
+    const messages = chatScopeMessages(chatWidgetScope);
+    const rows = messages.length ? messages.map(m => `
+      <div class="msg-row">
+        <div class="msg-meta">
+          <span class="badge" style="background:${authorColorFor(m.authorId)}">${escapeHtml(authorName(m.authorId))}</span>
+          <span class="msg-time">${escapeHtml(m.timestamp)}</span>
+        </div>
+        <div class="msg-text">${escapeHtml(m.text)}</div>
+      </div>
+    `).join("") : `<div class="msg-empty">${chatWidgetScope === "global" ? "No team messages yet — say hello." : "No messages yet — start the conversation."}</div>`;
+
+    panel.innerHTML = `
+      <div class="chat-panel-header">
+        <div class="chat-panel-header-row">
+          <select id="chatScopeSelect">${scopeOptions}</select>
+          <button class="chat-close-btn" id="chatCloseBtn">✕</button>
+        </div>
+        <div class="chat-scope-hint">${scopeHint}</div>
+      </div>
+      <div class="msg-list" id="chatMsgList">${rows}</div>
+      <div class="msg-composer">
+        <span class="msg-composer-you">You: ${escapeHtml(authorName(myIdentity))}</span>
+        <input type="text" id="msgTextInput" placeholder="Message...">
+        <button class="btn primary" id="msgSendBtn">Send</button>
+      </div>
+    `;
+    const list = document.getElementById("chatMsgList");
+    if (list) list.scrollTop = list.scrollHeight;
+  }
+
+  function render(){
+    renderTabsNav();
+    const panelsEl = document.getElementById("tabPanels");
+    if (activeTab === "global") panelsEl.innerHTML = globalPanelHTML();
+    else if (activeTab === "setup") panelsEl.innerHTML = setupPanelHTML();
+    else panelsEl.innerHTML = managerPanelHTML(activeTab);
+    initWatermark();
+    renderChatWidget();
+    renderIdentityBadge();
+  }
+
+  // ---------- CSV export ----------
+  function csvField(v){ return `"${String(v == null ? "" : v).replace(/"/g, '""')}"`; }
+  function exportCsv(){
+    if (myIdentity !== "admin") { alert("Only the Admin identity can export the full company report."); return; }
+    let csv = [csvField("Name"), csvField("Manager"), csvField("Department"), csvField("Status"), csvField("Dual Role"), csvField("Note")].join(",") + "\n";
+    state.people.forEach(p => {
+      csv += [csvField(p.name), csvField(managerName(p.managerId)), csvField(p.dept), csvField(statusLabelFor(p.status)), csvField(p.dualRole), csvField(p.personalNote)].join(",") + "\n";
+    });
+    csv += "\n" + csvField("Draft History") + "\n";
+    csv += [csvField("Name"), csvField("From"), csvField("To"), csvField("Department"), csvField("Note")].join(",") + "\n";
+    state.draftHistory.forEach(h => {
+      csv += [csvField(h.personName), csvField(managerName(h.fromManagerId)), csvField(managerName(h.toManagerId)), csvField(h.dept), csvField(h.note)].join(",") + "\n";
+    });
+    csv += "\n" + csvField("Change Log") + "\n";
+    csv += [csvField("Name"), csvField("Manager"), csvField("Department"), csvField("From"), csvField("To"), csvField("When")].join(",") + "\n";
+    state.changeLog.forEach(c => {
+      csv += [csvField(c.personName), csvField(managerName(c.managerId)), csvField(c.dept), csvField(c.fromLabel), csvField(c.toLabel), csvField(c.timestamp)].join(",") + "\n";
+    });
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "catch-or-keep-global-export.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ---------- Event delegation: tabs nav (click + drag-reorder) ----------
+  const tabsNavEl = document.getElementById("tabsNav");
+
+  tabsNavEl.addEventListener("click", (e) => {
+    const tabBtn = e.target.closest(".tab-btn");
+    if (tabBtn) {
+      activeTab = tabBtn.dataset.tab;
+      if (activeTab === "global") chatWidgetScope = "global";
+      else if (activeTab !== "setup") chatWidgetScope = (activeTab === myIdentity) ? "global" : activeTab;
+      searchQuery = ""; deptFilterValue = ""; unlockError = null; adminUnlockError = null; bulkAddOpen = false;
+      render();
+      return;
+    }
+    const addBtn = e.target.closest(".tab-add-btn");
+    if (addBtn) {
+      activeTab = "setup";
+      render();
+      setTimeout(() => { const el = document.getElementById("newManagerInput"); if (el) el.focus(); }, 0);
+    }
+  });
+
+  tabsNavEl.addEventListener("dragstart", (e) => {
+    const btn = e.target.closest('.tab-btn[draggable="true"]');
+    if (!btn) { e.preventDefault(); return; }
+    draggedManagerId = btn.dataset.tab;
+    btn.classList.add("tab-dragging");
+    e.dataTransfer.effectAllowed = "move";
+  });
+  tabsNavEl.addEventListener("dragend", (e) => {
+    const btn = e.target.closest('.tab-btn[draggable="true"]');
+    if (btn) btn.classList.remove("tab-dragging");
+    draggedManagerId = null;
+  });
+  tabsNavEl.addEventListener("dragover", (e) => {
+    const btn = e.target.closest('.tab-btn[draggable="true"]');
+    if (!btn || draggedManagerId == null) return;
+    e.preventDefault();
+  });
+  tabsNavEl.addEventListener("drop", (e) => {
+    const btn = e.target.closest('.tab-btn[draggable="true"]');
+    if (!btn || draggedManagerId == null) return;
+    e.preventDefault();
+    const targetId = btn.dataset.tab;
+    if (targetId === draggedManagerId) { draggedManagerId = null; return; }
+    const fromIdx = state.managers.findIndex(m => m.id === draggedManagerId);
+    const toIdx = state.managers.findIndex(m => m.id === targetId);
+    draggedManagerId = null;
+    if (fromIdx === -1 || toIdx === -1) return;
+    const [moved] = state.managers.splice(fromIdx, 1);
+    state.managers.splice(toIdx, 0, moved);
+    persist();
+    render();
+  });
+
+  // ---------- Event delegation: panels ----------
+  const panelsEl = document.getElementById("tabPanels");
+
+  panelsEl.addEventListener("click", (e) => {
+    const t = e.target;
+
+    const sortTh = t.closest("th.sortable");
+    if (sortTh) {
+      const key = sortTh.dataset.sortKey, col = sortTh.dataset.sortCol;
+      if (!sortStates[key]) sortStates[key] = { col:"dept", dir:"asc" };
+      if (sortStates[key].col === col) sortStates[key].dir = sortStates[key].dir === "asc" ? "desc" : "asc";
+      else sortStates[key] = { col, dir:"asc" };
+      withFocusPreserved(render);
+      return;
+    }
+
+    if (t.classList.contains("draft-confirm-btn")) { confirmDraft(parseInt(t.dataset.id, 10)); return; }
+    if (t.classList.contains("add-person-btn")) { addPerson(t.dataset.managerId); return; }
+    if (t.classList.contains("bulk-add-toggle-btn")) { bulkAddOpen = !bulkAddOpen; withFocusPreserved(render); return; }
+    if (t.id === "bulkAddUploadBtn") { bulkAddUpload(t.dataset.managerId); return; }
+    if (t.id === "bulkAddCancelBtn") { bulkAddOpen = false; withFocusPreserved(render); return; }
+    if (t.dataset.action === "reset-manager") { resetManagerBoard(t.dataset.id); return; }
+    if (t.classList.contains("lock-toggle-btn")) { toggleLock(activeTab); return; }
+    if (t.classList.contains("unlock-btn")) { attemptUnlock(activeTab); return; }
+    if (t.id === "addDeptBtn") { addDept(); return; }
+    if (t.classList.contains("dept-rename-btn")) { renameDept(t.dataset.dept); return; }
+    if (t.classList.contains("dept-delete-btn")) { deleteDept(t.dataset.dept); return; }
+    if (t.id === "addManagerBtn") {
+      const input = document.getElementById("newManagerInput");
+      addManager(input ? input.value.trim() : "");
+      return;
+    }
+    if (t.classList.contains("manager-rename-btn")) { renameManager(t.dataset.id); return; }
+    if (t.classList.contains("manager-delete-btn")) { deleteManager(t.dataset.id); return; }
+    if (t.classList.contains("set-lockcode-btn")) { setLockCode(t.dataset.id); return; }
+    if (t.classList.contains("admin-unlock-btn")) { adminUnlockOne(t.dataset.id); return; }
+    if (t.id === "adminUnlockAllBtn") { adminUnlockAll(); return; }
+    if (t.id === "addStatusBtn") { addStatus(); return; }
+    if (t.classList.contains("status-rename-btn")) { renameStatus(t.dataset.id); return; }
+    if (t.classList.contains("status-delete-btn")) { deleteStatus(t.dataset.id); return; }
+    if (t.classList.contains("note-toggle-btn")) { toggleNoteBox(parseInt(t.dataset.id, 10)); return; }
+    if (t.id === "saveAdminNameBtn") { setAdminName(); return; }
+    if (t.id === "saveMasterCodeBtn") { setMasterCode(); return; }
+    if (t.id === "setupChangeIdentityBtn") { renderIdentityModal(true); return; }
+    if (t.id === "connectBackendBtn") { connectBackend(); return; }
+    if (t.id === "disconnectBackendBtn") { disconnectBackend(); return; }
+    if (t.classList.contains("open-convo-btn")) {
+      chatWidgetScope = t.dataset.scope;
+      chatWidgetOpen = true;
+      renderChatWidget();
+      setTimeout(() => { const el = document.getElementById("msgTextInput"); if (el) el.focus(); }, 0);
+      return;
+    }
+  });
+
+  panelsEl.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.id === "deptFilter") { deptFilterValue = t.value; withFocusPreserved(render); return; }
+    if (t.classList.contains("move-select")) { movePersonStatus(parseInt(t.dataset.id, 10), t.value); return; }
+    if (t.classList.contains("dual-select")) {
+      const p = state.people.find(x => x.id === parseInt(t.dataset.id, 10));
+      const mgr = p ? findManager(p.managerId) : null;
+      if (mgr && mgr.locked) { alert("This board is locked."); withFocusPreserved(render); return; }
+      if (p) { p.dualRole = t.value; persist(); withFocusPreserved(render); }
+      return;
+    }
+    if (t.classList.contains("draft-manager-select")) {
+      const p = state.people.find(x => x.id === parseInt(t.dataset.id, 10));
+      if (p) {
+        if (!p.draftPending) p.draftPending = { note:"", managerId:"" };
+        p.draftPending.managerId = t.value;
+        persist();
+      }
+      return;
+    }
+  });
+
+  panelsEl.addEventListener("input", (e) => {
+    const t = e.target;
+    if (t.id === "searchBox") { searchQuery = t.value; withFocusPreserved(render); return; }
+    if (t.classList.contains("draft-note")) {
+      const p = state.people.find(x => x.id === parseInt(t.dataset.id, 10));
+      if (p) { if (!p.draftPending) p.draftPending = { note:"", managerId:"" }; p.draftPending.note = t.value; persist(); }
+      return;
+    }
+    if (t.classList.contains("person-note")) {
+      const p = state.people.find(x => x.id === parseInt(t.dataset.id, 10));
+      if (p) { p.personalNote = t.value; persist(); }
+      return;
+    }
+    if (t.id === "notesArea") {
+      const key = t.dataset.notesKey;
+      state.notes[key] = t.value;
+      persist();
+      const ind = document.getElementById("saveIndicator-" + key);
+      if (ind) {
+        ind.classList.add("show");
+        clearTimeout(ind._t);
+        ind._t = setTimeout(() => ind.classList.remove("show"), 1200);
+      }
+      return;
+    }
+  });
+
+  panelsEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.id === "unlockCodeInput") {
+      e.preventDefault();
+      attemptUnlock(activeTab);
+      return;
+    }
+  });
+
+  // ---------- Drag and drop (person cards) ----------
+  panelsEl.addEventListener("dragstart", (e) => {
+    const card = e.target.closest(".card");
+    if (!card) return;
+    if (["SELECT","TEXTAREA","INPUT","BUTTON","OPTION"].includes(e.target.tagName)) { e.preventDefault(); return; }
+    if (card.getAttribute("draggable") === "false") { e.preventDefault(); return; }
+    draggedId = parseInt(card.dataset.id, 10);
+    card.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+  });
+  panelsEl.addEventListener("dragend", (e) => {
+    const card = e.target.closest(".card");
+    if (card) card.classList.remove("dragging");
+  });
+  panelsEl.addEventListener("dragover", (e) => {
+    const body = e.target.closest(".column-body");
+    if (!body) return;
+    e.preventDefault();
+    body.classList.add("dragover");
+  });
+  panelsEl.addEventListener("dragleave", (e) => {
+    const body = e.target.closest(".column-body");
+    if (body) body.classList.remove("dragover");
+  });
+  panelsEl.addEventListener("drop", (e) => {
+    const body = e.target.closest(".column-body");
+    if (!body) return;
+    e.preventDefault();
+    body.classList.remove("dragover");
+    if (draggedId == null) return;
+    movePersonStatus(draggedId, body.dataset.status);
+    draggedId = null;
+  });
+
+  // ---------- Event delegation: floating chat widget ----------
+  const chatWidgetEl = document.getElementById("chatWidget");
+
+  function focusChatInput(){
+    setTimeout(() => { const el = document.getElementById("msgTextInput"); if (el) el.focus(); }, 0);
+  }
+
+  chatWidgetEl.addEventListener("click", (e) => {
+    const t = e.target;
+    if (t.closest("#chatToggleBtn")) {
+      if (!myIdentity) { renderIdentityModal(true); return; }
+      chatWidgetOpen = !chatWidgetOpen;
+      renderChatWidget();
+      if (chatWidgetOpen) focusChatInput();
+      return;
+    }
+    if (t.id === "chatCloseBtn") { chatWidgetOpen = false; renderChatWidget(); return; }
+    if (t.id === "msgSendBtn") {
+      const sent = postMessage(chatWidgetScope);
+      if (sent) focusChatInput();
+      return;
+    }
+  });
+
+  chatWidgetEl.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.id === "chatScopeSelect") { chatWidgetScope = t.value; renderChatWidget(); focusChatInput(); return; }
+  });
+
+  chatWidgetEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.id === "msgTextInput") {
+      e.preventDefault();
+      const sent = postMessage(chatWidgetScope);
+      if (sent) focusChatInput();
+    }
+  });
+
+  // ---------- Event delegation: identity modal ----------
+  const identityOverlayEl = document.getElementById("identityModalOverlay");
+  identityOverlayEl.addEventListener("click", (e) => {
+    const t = e.target;
+    if (t.id === "identityConfirmBtn") { attemptIdentityConfirm(); return; }
+    if (t.id === "identityCancelBtn") { renderIdentityModal(false); return; }
+  });
+  identityOverlayEl.addEventListener("change", (e) => {
+    if (e.target.id === "identitySelect") {
+      identityModalError = null;
+      renderIdentityModal(true, e.target.value);
+    }
+  });
+  identityOverlayEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.id === "identityCodeInput") {
+      e.preventDefault();
+      attemptIdentityConfirm();
+    }
+  });
+
+  // ---------- Header buttons ----------
+  document.getElementById("saveBtn").addEventListener("click", () => {
+    persist();
+    const ind = document.getElementById("topSaveIndicator");
+    ind.classList.add("show");
+    setTimeout(() => ind.classList.remove("show"), 1500);
+  });
+  document.getElementById("printBtn").addEventListener("click", () => window.print());
+  document.getElementById("exportCsvBtn").addEventListener("click", exportCsv);
+  document.getElementById("identityBadge").addEventListener("click", (e) => {
+    if (e.target.id === "changeIdentityBtn") renderIdentityModal(true);
+  });
+
+  // ---------- Watermark (deterrent, not detection — see note in chat) ----------
+  function initWatermark(){
+    const inner = document.querySelector("#watermarkOverlay .watermark-inner");
+    if (!inner) return;
+    const dateStr = new Date().toLocaleDateString();
+    const subLine = "CONFIDENTIAL · " + dateStr;
+    const adminName = (state.adminName || "").trim();
+    const tile = adminName
+      ? `<div class="wm-admin">${escapeHtml(adminName.toUpperCase())}</div><div class="wm-sub">${escapeHtml(subLine)}</div>`
+      : `<div class="wm-sub">${escapeHtml(subLine)}</div>`;
+    let html = "";
+    for (let i = 0; i < 60; i++) html += `<span>${tile}</span>`;
+    inner.innerHTML = html;
+  }
+
+  // ---------- Init ----------
+  render();
+  if (!myIdentity) renderIdentityModal(true);
+  if (backendUrl) {
+    startBackendPolling();
+    backendGet().then(res => {
+      if (res && res.success && res.state && Array.isArray(res.state.people) && res.state.people.length) {
+        state = res.state;
+        persistLocalOnly();
+        withFocusPreserved(render);
+      } else if (res && res.success) {
+        // Shared sheet is still empty (nobody has connected yet) -- seed it with
+        // this device's current state so it becomes the shared source of truth.
+        backendPost("saveState", { state }).catch(function(){});
+      }
+      backendStatusMsg = "✅ Connected — this device syncs with the shared sheet every few seconds.";
+      withFocusPreserved(render);
+    }).catch(function(){
+      backendStatus = "error";
+      backendStatusMsg = "⚠️ Couldn't reach the shared sheet on load — showing this device's last saved copy.";
+      withFocusPreserved(render);
+    });
+  }
+})();
+</script>
+
+</body>
+</html>
