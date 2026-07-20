@@ -880,6 +880,7 @@
       draftHistory: [],
       changeLog: [],
       auditLog: [],
+      revealAll: false,
       notes: { "m-jb":"", "m-manny":"", "m-aaron":"", "m-chris":"", global:"" },
       dms: {},
       globalMessages: [],
@@ -899,6 +900,7 @@
   function ensureAuditDefaults(s){
     if (!Array.isArray(s.auditLog)) s.auditLog = [];
     if (typeof s.nextAuditId !== "number") s.nextAuditId = 1;
+    if (typeof s.revealAll !== "boolean") s.revealAll = false;
     return s;
   }
 
@@ -1159,6 +1161,7 @@
     const p = state.people.find(x => x.id === personId);
     if (!p) return;
     const mgr = findManager(p.managerId);
+    if (myIdentity !== "admin" && myIdentity !== p.managerId) { withFocusPreserved(render); return; }
     if (mgr && mgr.locked && myIdentity !== "admin") { alert("This board is locked. Enter the unlock code to make changes."); withFocusPreserved(render); return; }
     if (p.status !== status) logChange(p, p.status, status);
     p.status = status;
@@ -1169,6 +1172,7 @@
 
   function addPerson(managerId){
     const mgr = findManager(managerId);
+    if (myIdentity !== "admin" && myIdentity !== managerId) return;
     if (mgr && mgr.locked && myIdentity !== "admin") { alert("This board is locked. Enter the unlock code to make changes."); return; }
     const nameInput = document.getElementById("newPersonName");
     const deptSelect = document.getElementById("newPersonDept");
@@ -1183,6 +1187,7 @@
 
   function bulkAddUpload(managerId){
     const mgr = findManager(managerId);
+    if (myIdentity !== "admin" && myIdentity !== managerId) return;
     if (mgr && mgr.locked && myIdentity !== "admin") { alert("This board is locked. Enter the unlock code to make changes."); return; }
     const textarea = document.getElementById("bulkAddText");
     const deptSelect = document.getElementById("bulkAddDept");
@@ -1202,6 +1207,7 @@
 
   function resetManagerBoard(managerId){
     const mgr = findManager(managerId);
+    if (myIdentity !== "admin" && myIdentity !== managerId) return;
     if (mgr && mgr.locked && myIdentity !== "admin") { alert("This board is locked. Enter the unlock code to make changes."); return; }
     if (!confirm("Reset this manager's board? Status/dual-role/draft-note assignments for their current people will be cleared.")) return;
     state.people.forEach(p => {
@@ -1237,6 +1243,7 @@
   async function confirmDraft(personId){
     const p = state.people.find(x => x.id === personId);
     if (!p || !isCatchStatus(p.status)) return;
+    if (myIdentity !== "admin" && myIdentity !== p.managerId) return;
     const pending = p.draftPending || {};
     const toManagerId = pending.managerId;
     if (!toManagerId) { alert("Select a manager to draft this person to first."); return; }
@@ -1512,6 +1519,14 @@
       const raw = localStorage.getItem(BACKUP_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch(e) { return null; }
+  }
+
+  function toggleRevealAll(){
+    if (myIdentity !== "admin") return;
+    state.revealAll = !state.revealAll;
+    logAudit(state.revealAll ? "Turned on Reveal All Boards" : "Turned off Reveal All Boards", "");
+    persist();
+    withFocusPreserved(render);
   }
 
   function backupState(){
@@ -1841,10 +1856,15 @@
     if (!manager) return "<p>Manager not found.</p>";
     const isOwner = myIdentity === managerId;
     const isAdmin = myIdentity === "admin";
-    if (!isOwner && !isAdmin) return privateBoardPanelHTML(manager);
+    // Admin can flip on "Reveal All Boards" (Global tab, admin-only) to let every identity
+    // see every board -- read-only, never editable -- typically for an end-of-exercise recap.
+    const revealMode = !!state.revealAll && !isOwner && !isAdmin;
+    if (!isOwner && !isAdmin && !revealMode) return privateBoardPanelHTML(manager);
     // Admin always has full, unrestricted access -- viewing and editing -- regardless of
     // whether the owning manager has locked their own board.
     const locked = !!manager.locked && !isAdmin;
+    // Reveal-mode visitors (not the owner, not Admin) never get edit access, lock or no lock.
+    const viewOnly = locked || revealMode;
     const people = state.people.filter(p => p.managerId === managerId);
 
     const q = searchQuery.trim().toLowerCase();
@@ -1853,7 +1873,7 @@
     function colHTML(s){
       const all = people.filter(p => p.status === s.id);
       const shown = all.filter(p => (!df || p.dept === df) && (!q || p.name.toLowerCase().includes(q)));
-      const cards = shown.length ? shown.map(p => personCardHTML(p, locked)).join("") : `<div class="empty-hint">Drop people here</div>`;
+      const cards = shown.length ? shown.map(p => personCardHTML(p, viewOnly)).join("") : `<div class="empty-hint">Drop people here</div>`;
       return `
         <div class="column" data-status="${s.id}">
           <div class="column-head" style="background:${s.color}1A; color:${s.color};">${escapeHtml(s.label)} <span class="count">${all.length}</span></div>
@@ -1864,9 +1884,18 @@
 
     const deptOptions = state.departments.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
 
+    // Reveal-mode visitors get their own explanatory banner instead of the lock/unlock UI,
+    // which is meaningless to them -- they can't unlock someone else's board either way.
+    const revealBanner = `
+      <div class="lock-banner" style="background:#eef2ff;border-color:#c7d2fe;">
+        <div class="lock-banner-title">👁️ Reveal Mode — read only</div>
+        <div class="lock-banner-sub">Admin has revealed every board for everyone to see. You can view ${escapeHtml(manager.name)}'s board but can't make changes here.</div>
+      </div>
+    `;
+
     // Admin always sees that a board is locked (for awareness/compliance) but is never
     // actually restricted by it -- no disabled inputs, no unlock step required.
-    const lockSection = !manager.locked ? "" : (isAdmin ? `
+    const lockSection = revealMode ? revealBanner : (!manager.locked ? "" : (isAdmin ? `
       <div class="lock-banner">
         <div class="lock-banner-title">🔒 Locked by ${escapeHtml(manager.name)}</div>
         <div class="lock-banner-sub">This board is locked for everyone else. Admin always has full view and edit access regardless.</div>
@@ -1881,9 +1910,9 @@
         </div>
         ${unlockError && unlockError.managerId === managerId ? `<div class="unlock-error">${escapeHtml(unlockError.message)}</div>` : ""}
       </div>
-    `);
+    `));
 
-    const bulkAddBox = (!locked && bulkAddOpen) ? `
+    const bulkAddBox = (!viewOnly && bulkAddOpen) ? `
       <div class="bulk-add-box no-print">
         <div class="bulk-add-label">Paste a list of names — one per line, or comma/semicolon separated — pick a department, then Upload. They'll all be added as Undecided.</div>
         <textarea id="bulkAddText" placeholder="Jane Smith&#10;John Doe&#10;Alex Rivera"></textarea>
@@ -1895,7 +1924,7 @@
       </div>
     ` : "";
 
-    const toolbarAndAdd = locked ? "" : `
+    const toolbarAndAdd = viewOnly ? "" : `
       <div class="toolbar no-print">
         <input type="text" id="searchBox" placeholder="Search name..." value="${escapeHtml(searchQuery)}">
         <select id="deptFilter">
@@ -1931,7 +1960,7 @@
         ${changeLogTableHTML(managerId)}
         <div style="margin-top:20px;">
           <div class="notes-hint">Notes / rationale for ${escapeHtml(manager.name)}'s picks — also visible to everyone on the Global tab<span class="save-indicator" id="saveIndicator-${managerId}">Saved</span></div>
-          <textarea id="notesArea" data-notes-key="${managerId}" placeholder="Notes...">${escapeHtml(state.notes[managerId] || "")}</textarea>
+          <textarea id="notesArea" data-notes-key="${managerId}" placeholder="Notes..." ${revealMode ? "readonly" : ""}>${escapeHtml(state.notes[managerId] || "")}</textarea>
         </div>
       </div>
     `;
@@ -2008,7 +2037,20 @@
 
     const isAdmin = myIdentity === "admin";
 
+    const revealToggleSection = `
+      <div class="lock-banner no-print" style="margin-top:22px; ${state.revealAll ? "background:#eef2ff;border-color:#c7d2fe;" : ""}">
+        <div class="lock-banner-title">${state.revealAll ? "👁️ Reveal Mode is ON" : "🔒 Reveal Mode is OFF"}</div>
+        <div class="lock-banner-sub">${state.revealAll
+          ? "Every manager's board is currently viewable (read-only) by everyone, regardless of identity. Great for an end-of-exercise recap — turn it off to restore normal privacy."
+          : "Boards stay private to their owner (plus Admin) until you turn this on. Flip it on at the end of the exercise so everyone can see every board — still read-only, nobody can edit someone else's picks."}</div>
+        <div style="margin-top:10px;">
+          <button class="btn ${state.revealAll ? "danger" : "primary"} reveal-all-toggle-btn">${state.revealAll ? "Turn Off Reveal Mode" : "Reveal All Boards"}</button>
+        </div>
+      </div>
+    `;
+
     const adminOnlySections = isAdmin ? `
+      ${revealToggleSection}
       <table style="margin-top:22px;">
         <caption>Draft History</caption>
         <thead><tr><th>Name</th><th>From</th><th>To</th><th>Dept</th><th>Note</th><th>By</th></tr></thead>
@@ -2464,6 +2506,7 @@
     if (t.id === "setupChangeIdentityBtn") { renderIdentityModal(true); return; }
     if (t.id === "connectBackendBtn") { connectBackend(); return; }
     if (t.id === "disconnectBackendBtn") { disconnectBackend(); return; }
+    if (t.classList.contains("reveal-all-toggle-btn")) { toggleRevealAll(); return; }
     if (t.id === "backupNowBtn") { backupState(); return; }
     if (t.id === "restoreBackupBtn") { restoreBackup(); return; }
     if (t.classList.contains("open-convo-btn")) {
@@ -2482,6 +2525,7 @@
     if (t.classList.contains("dual-select")) {
       const p = state.people.find(x => x.id === parseInt(t.dataset.id, 10));
       const mgr = p ? findManager(p.managerId) : null;
+      if (p && myIdentity !== "admin" && myIdentity !== p.managerId) { withFocusPreserved(render); return; }
       if (mgr && mgr.locked && myIdentity !== "admin") { alert("This board is locked."); withFocusPreserved(render); return; }
       if (p) { p.dualRole = t.value; persist(); withFocusPreserved(render); }
       return;
