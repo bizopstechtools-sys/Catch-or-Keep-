@@ -1243,7 +1243,11 @@
   async function confirmDraft(personId){
     const p = state.people.find(x => x.id === personId);
     if (!p || !isCatchStatus(p.status)) return;
-    if (myIdentity !== "admin" && myIdentity !== p.managerId) return;
+    // Deliberately no ownership check here: the whole point of the Global tab's Catch Pool
+    // is that ANY manager identity can claim a catch-listed person for their own team, not
+    // just that person's current/source manager. Reveal Mode's protection for a *specific
+    // board's own* draft box (rendered inside managerPanelHTML) is handled separately via
+    // the disabled `viewOnly` attribute on that control, which is the right place for it.
     const pending = p.draftPending || {};
     const toManagerId = pending.managerId;
     if (!toManagerId) { alert("Select a manager to draft this person to first."); return; }
