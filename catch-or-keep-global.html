@@ -940,14 +940,17 @@
   let state = loadState();
 
   // ---------- Identity: which real person is using THIS device/browser ----------
-  // Stored separately from the shared state blob because it is per-device, not shared data.
+  // Stored in sessionStorage (not localStorage) so it's remembered for the rest of THIS
+  // browser session -- refreshes and tab navigation stay logged in -- but is forgotten the
+  // moment the tab/browser is closed, so the next person on a shared device is always asked
+  // "Who are you?" again instead of silently inheriting whoever last claimed an identity.
   let myIdentity = null;
-  try { myIdentity = localStorage.getItem(IDENTITY_KEY) || null; } catch(e){}
+  try { myIdentity = sessionStorage.getItem(IDENTITY_KEY) || null; } catch(e){}
   if (myIdentity && myIdentity !== "admin" && !state.managers.find(m => m.id === myIdentity)) myIdentity = null;
 
   function saveIdentity(id){
     myIdentity = id;
-    try { localStorage.setItem(IDENTITY_KEY, id); } catch(e){}
+    try { sessionStorage.setItem(IDENTITY_KEY, id); } catch(e){}
   }
 
   function dmKey(a, b){ return [a, b].sort().join("::"); }
@@ -1405,7 +1408,7 @@
     Object.keys(state.dms).forEach(k => { if (k.split("::").includes(id)) delete state.dms[k]; });
     if (activeTab === id) activeTab = state.managers[0].id;
     if (chatWidgetScope === id) chatWidgetScope = "global";
-    if (myIdentity === id) { myIdentity = null; try { localStorage.removeItem(IDENTITY_KEY); } catch(e){} }
+    if (myIdentity === id) { myIdentity = null; try { sessionStorage.removeItem(IDENTITY_KEY); } catch(e){} }
     logAudit("Deleted manager", mgrName);
     persist();
     render();
