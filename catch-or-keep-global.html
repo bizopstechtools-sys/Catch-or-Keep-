@@ -1397,6 +1397,43 @@
     alert("Admin master code updated. Anyone still using the old code will no longer be able to unlock boards or claim the Admin identity.");
   }
 
+  // ---------- Admin-only backup/restore ----------
+  // Deliberately snapshot-and-revert rather than "reset to factory default": once real
+  // data has been loaded in, wiping back to the hardcoded starting roster would destroy
+  // it. This just lets Admin undo smoke-testing or any risky change by restoring exactly
+  // what was there before, not some generic default.
+  const BACKUP_KEY = "catchOrKeepGlobal_v1_backup";
+
+  function getBackupInfo(){
+    try {
+      const raw = localStorage.getItem(BACKUP_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch(e) { return null; }
+  }
+
+  function backupState(){
+    try {
+      localStorage.setItem(BACKUP_KEY, JSON.stringify({ timestamp: new Date().toLocaleString(), state }));
+      withFocusPreserved(render);
+      alert("Backup saved on this device. You can restore it any time from here, even after testing or a mistake.");
+    } catch(e) {
+      alert("Couldn't save the backup (this device's local storage may be full).");
+    }
+  }
+
+  function restoreBackup(){
+    const input = document.getElementById("restoreCodeInput");
+    const code = input ? input.value.trim() : "";
+    if (code !== state.masterCode) { alert("Incorrect admin code."); return; }
+    const backup = getBackupInfo();
+    if (!backup) { alert("No backup has been saved on this device yet."); return; }
+    if (!confirm("Restore the backup saved on " + backup.timestamp + "? This overwrites the CURRENT shared data, for every manager on every connected device, with that snapshot. Continue?")) return;
+    state = backup.state;
+    persist();
+    withFocusPreserved(render);
+    alert("Restored the backup from " + backup.timestamp + ".");
+  }
+
   // ---------- Messaging: Team Chat (global, shared) + true 1:1 private DMs ----------
   function dmPartnerOptions(){
     const opts = [];
@@ -1879,6 +1916,7 @@
   }
 
   function setupPanelHTML(){
+    const backupInfo = getBackupInfo();
     const statusRows = state.statuses.map(s => `
       <div class="setup-row">
         <span class="badge" style="background:${s.color};min-width:16px;">&nbsp;</span>
@@ -1975,6 +2013,19 @@
       </div>
       ${adminUnlockError ? `<div class="unlock-error">${escapeHtml(adminUnlockError)}</div>` : ""}
       ${!anyLocked ? `<p style="color:#999;font-size:12px;">No boards are currently locked.</p>` : ""}
+
+      ${myIdentity === "admin" ? `
+        <h2 style="font-size:18px;margin-top:30px;">💾 Backup &amp; Restore</h2>
+        <p style="color:#666;font-size:13px;">Save a snapshot before testing or making a risky change. Restore brings back exactly that snapshot — for every manager, on every device connected to the shared sheet — which is the safe way to clear out smoke-test data without touching real data that was already loaded in.</p>
+        <div class="setup-row">
+          <button class="btn primary" id="backupNowBtn">Save Backup Now</button>
+          <span class="setup-note">${backupInfo ? "Last backup: " + escapeHtml(backupInfo.timestamp) : "No backup saved yet"}</span>
+        </div>
+        <div class="setup-row">
+          <input type="password" id="restoreCodeInput" placeholder="Admin code" maxlength="4" inputmode="numeric">
+          <button class="btn danger" id="restoreBackupBtn" ${backupInfo ? "" : "disabled"}>Restore Last Backup</button>
+        </div>
+      ` : ""}
     `;
   }
 
@@ -2254,6 +2305,8 @@
     if (t.id === "setupChangeIdentityBtn") { renderIdentityModal(true); return; }
     if (t.id === "connectBackendBtn") { connectBackend(); return; }
     if (t.id === "disconnectBackendBtn") { disconnectBackend(); return; }
+    if (t.id === "backupNowBtn") { backupState(); return; }
+    if (t.id === "restoreBackupBtn") { restoreBackup(); return; }
     if (t.classList.contains("open-convo-btn")) {
       chatWidgetScope = t.dataset.scope;
       chatWidgetOpen = true;
