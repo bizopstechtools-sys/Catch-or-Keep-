@@ -879,6 +879,7 @@
       people: DEFAULT_ROSTER.map(p => ({ ...p, managerId:"m-jb", status:"undecided", dualRole:"", draftPending:null, personalNote:"" })),
       draftHistory: [],
       changeLog: [],
+      auditLog: [],
       notes: { "m-jb":"", "m-manny":"", "m-aaron":"", "m-chris":"", global:"" },
       dms: {},
       globalMessages: [],
@@ -887,8 +888,18 @@
       nextDraftId: 1,
       nextStatusSeq: 1,
       nextChangeId: 1,
-      nextMessageId: 1
+      nextMessageId: 1,
+      nextAuditId: 1
     };
+  }
+
+  // Applied to any state object regardless of where it came from (fresh load, restored
+  // backup, or a pull from the shared sheet written by an older version of this file) so
+  // the audit trail never breaks on data that predates it.
+  function ensureAuditDefaults(s){
+    if (!Array.isArray(s.auditLog)) s.auditLog = [];
+    if (typeof s.nextAuditId !== "number") s.nextAuditId = 1;
+    return s;
   }
 
   function loadState(){
@@ -921,7 +932,7 @@
       });
       // pick up newly-added default departments (e.g. CSM, Onboarding) for existing saved states
       ["CSM","Onboarding"].forEach(d => { if (!saved.departments.includes(d)) saved.departments.push(d); });
-      return saved;
+      return ensureAuditDefaults(saved);
     }
     return buildDefaultState();
   }
@@ -974,7 +985,7 @@
         if (res && res.success && res.state) {
           const incoming = JSON.stringify(res.state);
           if (incoming !== JSON.stringify(state)) {
-            state = res.state;
+            state = ensureAuditDefaults(res.state);
             persistLocalOnly();
             withFocusPreserved(render);
           }
@@ -998,7 +1009,7 @@
     try {
       const res = await backendGet();
       if (res && res.success && res.state && Array.isArray(res.state.people) && res.state.people.length) {
-        state = res.state;
+        state = ensureAuditDefaults(res.state);
         persistLocalOnly();
       } else {
         await backendPost("saveState", { state });
@@ -1117,9 +1128,26 @@
       personId: p.id,
       personName: p.name,
       managerId: p.managerId,
+      actorId: myIdentity || null,
       dept: p.dept,
       fromLabel: statusLabelFor(fromStatus),
       toLabel: statusLabelFor(toStatus),
+      timestamp: new Date().toLocaleString()
+    });
+  }
+
+  // ---------- Audit trail: admin/security/config events, separate from the ----------
+  // Change Log (status moves) and Draft History (drafts), which already have their own
+  // tables. This one covers identity claims, locks, backups, and Setup changes so Admin
+  // has a single place to see everything that happened during the exercise.
+  function logAudit(action, detail){
+    if (!Array.isArray(state.auditLog)) state.auditLog = [];
+    if (typeof state.nextAuditId !== "number") state.nextAuditId = 1;
+    state.auditLog.push({
+      id: state.nextAuditId++,
+      actorId: myIdentity || null,
+      action,
+      detail: detail || "",
       timestamp: new Date().toLocaleString()
     });
   }
@@ -1128,7 +1156,7 @@
     const p = state.people.find(x => x.id === personId);
     if (!p) return;
     const mgr = findManager(p.managerId);
-    if (mgr && mgr.locked) { alert("This board is locked. Enter the unlock code to make changes."); withFocusPreserved(render); return; }
+    if (mgr && mgr.locked && myIdentity !== "admin") { alert("This board is locked. Enter the unlock code to make changes."); withFocusPreserved(render); return; }
     if (p.status !== status) logChange(p, p.status, status);
     p.status = status;
     if (!isCatchStatus(status)) p.draftPending = null;
@@ -1138,7 +1166,7 @@
 
   function addPerson(managerId){
     const mgr = findManager(managerId);
-    if (mgr && mgr.locked) { alert("This board is locked. Enter the unlock code to make changes."); return; }
+    if (mgr && mgr.locked && myIdentity !== "admin") { alert("This board is locked. Enter the unlock code to make changes."); return; }
     const nameInput = document.getElementById("newPersonName");
     const deptSelect = document.getElementById("newPersonDept");
     const name = nameInput ? nameInput.value.trim() : "";
@@ -1152,7 +1180,7 @@
 
   function bulkAddUpload(managerId){
     const mgr = findManager(managerId);
-    if (mgr && mgr.locked) { alert("This board is locked. Enter the unlock code to make changes."); return; }
+    if (mgr && mgr.locked && myIdentity !== "admin") { alert("This board is locked. Enter the unlock code to make changes."); return; }
     const textarea = document.getElementById("bulkAddText");
     const deptSelect = document.getElementById("bulkAddDept");
     const raw = textarea ? textarea.value : "";
@@ -1171,11 +1199,12 @@
 
   function resetManagerBoard(managerId){
     const mgr = findManager(managerId);
-    if (mgr && mgr.locked) { alert("This board is locked. Enter the unlock code to make changes."); return; }
+    if (mgr && mgr.locked && myIdentity !== "admin") { alert("This board is locked. Enter the unlock code to make changes."); return; }
     if (!confirm("Reset this manager's board? Status/dual-role/draft-note assignments for their current people will be cleared.")) return;
     state.people.forEach(p => {
       if (p.managerId === managerId) { p.status = "undecided"; p.dualRole = ""; p.draftPending = null; }
     });
+    logAudit("Reset board", mgr ? mgr.name : managerId);
     persist();
     withFocusPreserved(render);
   }
@@ -1209,7 +1238,7 @@
     const toManagerId = pending.managerId;
     if (!toManagerId) { alert("Select a manager to draft this person to first."); return; }
     const destMgr = findManager(toManagerId);
-    if (destMgr && destMgr.locked) { alert("That manager's board is locked and can't receive new picks until they unlock it."); return; }
+    if (destMgr && destMgr.locked && myIdentity !== "admin") { alert("That manager's board is locked and can't receive new picks until they unlock it."); return; }
     const note = (pending.note || "").trim();
 
     if (backendUrl) {
@@ -1217,18 +1246,18 @@
       // two managers on two different devices genuinely cannot both win the same person.
       let res;
       try {
-        res = await backendPost("draftPerson", { personId: p.id, toManagerId, note });
+        res = await backendPost("draftPerson", { personId: p.id, toManagerId, note, actorId: myIdentity || null });
       } catch(e) {
         alert("Couldn't reach the shared sheet to confirm this draft. Check your connection and try again — nothing was changed yet.");
         return;
       }
       if (!res || !res.success) {
-        if (res && res.state) { state = res.state; persistLocalOnly(); }
+        if (res && res.state) { state = ensureAuditDefaults(res.state); persistLocalOnly(); }
         withFocusPreserved(render);
         alert("⚠️ Too late — " + (res && res.error ? res.error : (p.name + " is no longer available.")) + " The board has been refreshed with the latest picture.");
         return;
       }
-      state = res.state;
+      state = ensureAuditDefaults(res.state);
       persistLocalOnly();
       withFocusPreserved(render);
       showCelebration(p.name, managerName(toManagerId));
@@ -1243,6 +1272,7 @@
       personName: p.name,
       fromManagerId,
       toManagerId,
+      actorId: myIdentity || null,
       dept: p.dept,
       note
     });
@@ -1262,6 +1292,7 @@
     if (!name) { alert("Enter a department name."); return; }
     if (state.departments.includes(name)) { alert("That department already exists."); return; }
     state.departments.push(name);
+    logAudit("Added department", name);
     persist();
     withFocusPreserved(render);
   }
@@ -1278,6 +1309,7 @@
       if (p.dept === oldName) p.dept = newName;
       if (p.dualRole === oldName) p.dualRole = newName;
     });
+    logAudit("Renamed department", oldName + " → " + newName);
     persist();
     withFocusPreserved(render);
   }
@@ -1295,6 +1327,7 @@
       if (p.dept === name) p.dept = "Unassigned";
       if (p.dualRole === name) p.dualRole = "";
     });
+    logAudit("Deleted department", name);
     persist();
     withFocusPreserved(render);
   }
@@ -1307,6 +1340,7 @@
     const id = "status-" + (state.nextStatusSeq++);
     const color = colorForIndex(state.statuses.length + 3);
     state.statuses.push({ id, label, color, isKeep:false, isCatch:false, deletable:true });
+    logAudit("Added status", label);
     persist();
     withFocusPreserved(render);
   }
@@ -1316,7 +1350,7 @@
     const label = input ? input.value.trim() : "";
     if (!label) { alert("Name cannot be empty."); return; }
     const s = statusById(id);
-    if (s) { s.label = label; persist(); withFocusPreserved(render); }
+    if (s) { const old = s.label; s.label = label; logAudit("Renamed status", old + " → " + label); persist(); withFocusPreserved(render); }
   }
 
   function deleteStatus(id){
@@ -1329,6 +1363,7 @@
     if (!confirm(msg)) return;
     state.statuses = state.statuses.filter(x => x.id !== id);
     state.people.forEach(p => { if (p.status === id) { p.status = "undecided"; p.draftPending = null; } });
+    logAudit("Deleted status", s.label);
     persist();
     withFocusPreserved(render);
   }
@@ -1344,6 +1379,7 @@
     const id = "m-" + (state.nextManagerSeq++);
     state.managers.push({ id, name, lockCode:"", locked:false });
     state.notes[id] = "";
+    logAudit("Added manager", name);
     persist();
     activeTab = id;
     searchQuery = ""; deptFilterValue = ""; unlockError = null; adminUnlockError = null; bulkAddOpen = false;
@@ -1355,7 +1391,7 @@
     const name = input ? input.value.trim() : "";
     if (!name) { alert("Name cannot be empty."); return; }
     const m = findManager(id);
-    if (m) { m.name = name; persist(); withFocusPreserved(render); }
+    if (m) { const old = m.name; m.name = name; logAudit("Renamed manager", old + " → " + name); persist(); withFocusPreserved(render); }
   }
 
   function deleteManager(id){
@@ -1363,12 +1399,14 @@
     if (count > 0) { alert(`This manager still has ${count} people. Move or delete them first.`); return; }
     if (state.managers.length <= 1) { alert("You need at least one manager."); return; }
     if (!confirm("Delete this manager?")) return;
+    const mgrName = (findManager(id) || {}).name || id;
     state.managers = state.managers.filter(m => m.id !== id);
     delete state.notes[id];
     Object.keys(state.dms).forEach(k => { if (k.split("::").includes(id)) delete state.dms[k]; });
     if (activeTab === id) activeTab = state.managers[0].id;
     if (chatWidgetScope === id) chatWidgetScope = "global";
     if (myIdentity === id) { myIdentity = null; try { localStorage.removeItem(IDENTITY_KEY); } catch(e){} }
+    logAudit("Deleted manager", mgrName);
     persist();
     render();
   }
@@ -1378,7 +1416,7 @@
     const code = input ? input.value.trim() : "";
     if (!CODE_PATTERN.test(code)) { alert("Enter a 4-digit code (numbers only)."); return; }
     const m = findManager(managerId);
-    if (m) { m.lockCode = code; persist(); withFocusPreserved(render); alert("Lock code saved for " + m.name + ". This same code now also protects their identity."); }
+    if (m) { m.lockCode = code; logAudit("Set lock code", m.name); persist(); withFocusPreserved(render); alert("Lock code saved for " + m.name + ". This same code now also protects their identity."); }
   }
 
   function toggleLock(managerId){
@@ -1387,6 +1425,7 @@
     if (!m.lockCode) { alert("Set a 4-digit code for this manager in the Setup tab first."); return; }
     m.locked = true;
     unlockError = null;
+    logAudit("Locked board", m.name);
     persist();
     render();
   }
@@ -1399,6 +1438,7 @@
     if (code === m.lockCode || code === state.masterCode) {
       m.locked = false;
       unlockError = null;
+      logAudit("Unlocked board", m.name);
       persist();
       render();
     } else {
@@ -1416,6 +1456,7 @@
     const m = findManager(managerId);
     if (m) m.locked = false;
     adminUnlockError = null;
+    logAudit("Admin unlocked board", m ? m.name : managerId);
     persist();
     render();
   }
@@ -1428,6 +1469,7 @@
     if (!anyLocked) { adminUnlockError = "No boards are currently locked."; withFocusPreserved(render); return; }
     state.managers.forEach(m => { m.locked = false; });
     adminUnlockError = null;
+    logAudit("Admin unlocked all boards", "");
     persist();
     render();
   }
@@ -1449,6 +1491,7 @@
     if (cur !== state.masterCode) { alert("Current admin code is incorrect."); return; }
     if (!CODE_PATTERN.test(next)) { alert("Enter a new 4-digit code (numbers only)."); return; }
     state.masterCode = next;
+    logAudit("Changed admin master code", "");
     persist();
     withFocusPreserved(render);
     alert("Admin master code updated. Anyone still using the old code will no longer be able to unlock boards or claim the Admin identity.");
@@ -1470,6 +1513,7 @@
 
   function backupState(){
     try {
+      logAudit("Saved backup", "");
       localStorage.setItem(BACKUP_KEY, JSON.stringify({ timestamp: new Date().toLocaleString(), state }));
       withFocusPreserved(render);
       alert("Backup saved on this device. You can restore it any time from here, even after testing or a mistake.");
@@ -1485,7 +1529,18 @@
     const backup = getBackupInfo();
     if (!backup) { alert("No backup has been saved on this device yet."); return; }
     if (!confirm("Restore the backup saved on " + backup.timestamp + "? This overwrites the CURRENT shared data, for every manager on every connected device, with that snapshot. Continue?")) return;
-    state = backup.state;
+    // The audit trail is deliberately append-only across restores: merge whatever was
+    // logged since the backup was taken (including this restore itself) into the
+    // snapshot's log rather than losing it, so the compliance record survives even
+    // though the exercise data itself rolls back.
+    const currentAuditLog = Array.isArray(state.auditLog) ? state.auditLog : [];
+    const currentNextAuditId = state.nextAuditId || 1;
+    state = ensureAuditDefaults(backup.state);
+    const seenIds = new Set(state.auditLog.map(a => a.id));
+    currentAuditLog.forEach(a => { if (!seenIds.has(a.id)) state.auditLog.push(a); });
+    state.auditLog.sort((a, b) => a.id - b.id);
+    state.nextAuditId = Math.max(state.nextAuditId || 1, currentNextAuditId);
+    logAudit("Restored backup", "Restored snapshot from " + backup.timestamp);
     persist();
     withFocusPreserved(render);
     alert("Restored the backup from " + backup.timestamp + ".");
@@ -1746,9 +1801,10 @@
         ${filterManagerId ? "" : `<td><span class="badge" style="background:${managerColor(c.managerId)}">${escapeHtml(managerName(c.managerId))}</span></td>`}
         <td><span class="badge" style="background:${deptColor(c.dept)}">${escapeHtml(c.dept)}</span></td>
         <td>${escapeHtml(c.fromLabel)} → ${escapeHtml(c.toLabel)}</td>
+        <td>${escapeHtml(c.actorId ? authorName(c.actorId) : "—")}</td>
         <td style="color:#888;">${escapeHtml(c.timestamp)}</td>
       </tr>
-    `).join("") : `<tr><td colspan="${filterManagerId ? 4 : 5}" style="text-align:center;color:#999;">No status changes logged yet</td></tr>`;
+    `).join("") : `<tr><td colspan="${filterManagerId ? 5 : 6}" style="text-align:center;color:#999;">No status changes logged yet</td></tr>`;
 
     return `
       <table style="margin-top:22px;">
@@ -1756,7 +1812,7 @@
         <thead><tr>
           <th>Name</th>
           ${filterManagerId ? "" : "<th>Manager</th>"}
-          <th>Dept</th><th>Change</th><th>When</th>
+          <th>Dept</th><th>Change</th><th>By</th><th>When</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
@@ -1764,10 +1820,28 @@
   }
 
   // ---------- Panel builders ----------
+  // A board tab is private: only the manager who owns it (their own claimed identity)
+  // or Admin can see anything on it at all. Anyone else clicking the tab gets nothing
+  // but a locked placeholder -- no names, no statuses, no notes leak through, whether
+  // or not that manager has ever set a lock code.
+  function privateBoardPanelHTML(manager){
+    return `
+      <div class="lock-banner" style="margin-top:12px;">
+        <div class="lock-banner-title">🔒 This board is private</div>
+        <div class="lock-banner-sub">Only ${escapeHtml(manager.name)} and Admin can view ${escapeHtml(manager.name)}'s board. Claim the ${escapeHtml(manager.name)} identity (top right &gt; Change) with their code to view it, or use the chat bubble to message them directly.</div>
+      </div>
+    `;
+  }
+
   function managerPanelHTML(managerId){
     const manager = findManager(managerId);
     if (!manager) return "<p>Manager not found.</p>";
-    const locked = !!manager.locked;
+    const isOwner = myIdentity === managerId;
+    const isAdmin = myIdentity === "admin";
+    if (!isOwner && !isAdmin) return privateBoardPanelHTML(manager);
+    // Admin always has full, unrestricted access -- viewing and editing -- regardless of
+    // whether the owning manager has locked their own board.
+    const locked = !!manager.locked && !isAdmin;
     const people = state.people.filter(p => p.managerId === managerId);
 
     const q = searchQuery.trim().toLowerCase();
@@ -1787,7 +1861,14 @@
 
     const deptOptions = state.departments.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
 
-    const lockSection = locked ? `
+    // Admin always sees that a board is locked (for awareness/compliance) but is never
+    // actually restricted by it -- no disabled inputs, no unlock step required.
+    const lockSection = !manager.locked ? "" : (isAdmin ? `
+      <div class="lock-banner">
+        <div class="lock-banner-title">🔒 Locked by ${escapeHtml(manager.name)}</div>
+        <div class="lock-banner-sub">This board is locked for everyone else. Admin always has full view and edit access regardless.</div>
+      </div>
+    ` : `
       <div class="lock-banner">
         <div class="lock-banner-title">Locked — view only</div>
         <div class="lock-banner-sub">Enter ${escapeHtml(manager.name)}'s code or the admin code to make changes.</div>
@@ -1797,7 +1878,7 @@
         </div>
         ${unlockError && unlockError.managerId === managerId ? `<div class="unlock-error">${escapeHtml(unlockError.message)}</div>` : ""}
       </div>
-    ` : "";
+    `);
 
     const bulkAddBox = (!locked && bulkAddOpen) ? `
       <div class="bulk-add-box no-print">
@@ -1899,8 +1980,18 @@
         <td><span class="badge" style="background:${managerColor(h.toManagerId)}">${escapeHtml(managerName(h.toManagerId))}</span></td>
         <td><span class="badge" style="background:${deptColor(h.dept)}">${escapeHtml(h.dept)}</span></td>
         <td>${h.note ? escapeHtml(h.note) : '<span style="color:#bbb;">—</span>'}</td>
+        <td>${escapeHtml(h.actorId ? authorName(h.actorId) : "—")}</td>
       </tr>
-    `).join("") : `<tr><td colspan="5" style="text-align:center;color:#999;">No drafts completed yet</td></tr>`;
+    `).join("") : `<tr><td colspan="6" style="text-align:center;color:#999;">No drafts completed yet</td></tr>`;
+
+    const auditRows = (state.auditLog || []).length ? state.auditLog.slice().reverse().map(a => `
+      <tr>
+        <td>${escapeHtml(a.actorId ? authorName(a.actorId) : "Unknown")}</td>
+        <td>${escapeHtml(a.action)}</td>
+        <td>${a.detail ? escapeHtml(a.detail) : '<span style="color:#bbb;">—</span>'}</td>
+        <td style="color:#888;">${escapeHtml(a.timestamp)}</td>
+      </tr>
+    `).join("") : `<tr><td colspan="4" style="text-align:center;color:#999;">No audit events logged yet</td></tr>`;
 
     const managerRows = state.managers.map(m => {
       const mp = all.filter(p => p.managerId === m.id);
@@ -1917,7 +2008,7 @@
     const adminOnlySections = isAdmin ? `
       <table style="margin-top:22px;">
         <caption>Draft History</caption>
-        <thead><tr><th>Name</th><th>From</th><th>To</th><th>Dept</th><th>Note</th></tr></thead>
+        <thead><tr><th>Name</th><th>From</th><th>To</th><th>Dept</th><th>Note</th><th>By</th></tr></thead>
         <tbody>${historyRows}</tbody>
       </table>
 
@@ -1944,6 +2035,12 @@
         </table>
 
         ${changeLogTableHTML(null)}
+
+        <table style="margin-top:22px;">
+          <caption>🛡️ Audit Trail <span style="font-weight:400;font-size:12px;color:#888;">(identity claims, locks, backups &amp; restores, and Setup changes — most recent first; survives Restore so the record is never lost)</span></caption>
+          <thead><tr><th>Who</th><th>Action</th><th>Detail</th><th>When</th></tr></thead>
+          <tbody>${auditRows}</tbody>
+        </table>
 
         <div style="margin-top:20px;">
           <div class="notes-hint">Global notes<span class="save-indicator" id="saveIndicator-global">Saved</span></div>
@@ -2161,6 +2258,8 @@
     }
     identityModalError = null;
     saveIdentity(val);
+    logAudit("Claimed identity", authorName(val));
+    persist();
     renderIdentityModal(false);
     activeTab = (val === "admin") ? "global" : val;
     chatWidgetScope = "global";
@@ -2380,7 +2479,7 @@
     if (t.classList.contains("dual-select")) {
       const p = state.people.find(x => x.id === parseInt(t.dataset.id, 10));
       const mgr = p ? findManager(p.managerId) : null;
-      if (mgr && mgr.locked) { alert("This board is locked."); withFocusPreserved(render); return; }
+      if (mgr && mgr.locked && myIdentity !== "admin") { alert("This board is locked."); withFocusPreserved(render); return; }
       if (p) { p.dualRole = t.value; persist(); withFocusPreserved(render); }
       return;
     }
@@ -2556,7 +2655,7 @@
     startBackendPolling();
     backendGet().then(res => {
       if (res && res.success && res.state && Array.isArray(res.state.people) && res.state.people.length) {
-        state = res.state;
+        state = ensureAuditDefaults(res.state);
         persistLocalOnly();
         withFocusPreserved(render);
       } else if (res && res.success) {
